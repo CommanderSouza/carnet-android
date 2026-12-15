@@ -37,11 +37,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -52,6 +52,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.isActive
+import local.carnet.core.Cloud
 import local.carnet.core.Graph
 
 /** The graph's display options and view, kept per vault as on the desktop. */
@@ -167,11 +168,21 @@ fun GraphView(onTag: (String) -> Unit) {
                     if (members.isEmpty()) continue
                     val pts = members.map(::at)
                     val pad = 18f * density
-                    val l = pts.minOf { it.x } - pad; val t = pts.minOf { it.y } - pad
-                    val r = pts.maxOf { it.x } + pad; val b = pts.maxOf { it.y } + pad
-                    drawRoundRect(palette[g].copy(alpha = 0.12f), Offset(l, t), Size(r - l, b - t), CornerRadius(pad * 1.5f))
+                    val line = Cloud.outline(FloatArray(pts.size) { pts[it].x }, FloatArray(pts.size) { pts[it].y }, pad)
+                    val count = line.size / 2
+                    fun mid(j: Int) = Offset((line[2 * (j % count)] + line[2 * ((j + 1) % count)]) / 2, (line[2 * (j % count) + 1] + line[2 * ((j + 1) % count) + 1]) / 2)
+                    val outline = Path().apply {
+                        mid(0).let { moveTo(it.x, it.y) }
+                        for (j in 1..count) { val c = j % count; val e = mid(j); quadraticTo(line[2 * c], line[2 * c + 1], e.x, e.y) }
+                        close()
+                    }
+                    drawPath(outline, palette[g].copy(alpha = 0.12f))
+                    drawPath(outline, palette[g].copy(alpha = 0.4f), style = Stroke(1.2f * density))
+                    var top = 0
+                    for (j in 1 until count) if (line[2 * j + 1] < line[2 * top + 1]) top = j
                     val name = graph.groups[g].ifEmpty { if (o.folder.isEmpty()) v.name else o.folder.substringAfterLast('/') }
-                    drawText(measurer, name, Offset(l + pad / 2, t - 16f * density), TextStyle(fontSize = 12.sp, color = palette[g], fontWeight = FontWeight.SemiBold))
+                    val label = measurer.measure(name, TextStyle(fontSize = 12.sp, color = palette[g], fontWeight = FontWeight.SemiBold))
+                    drawText(label, topLeft = Offset(line[2 * top] - label.size.width / 2, line[2 * top + 1] - label.size.height - 2f * density))
                 }
             }
             for ((a, b) in graph.edges) {

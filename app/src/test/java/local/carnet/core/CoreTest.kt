@@ -180,6 +180,20 @@ class MarkdownTest {
         assertTrue(g.settled)
         v.root.deleteRecursively()
     }
+
+    @Test fun cloud() {
+        assertEquals(0, Cloud.outline(FloatArray(0), FloatArray(0), 10f).size)
+        // Two notes far apart: the outline wraps both and bends in between them.
+        val xs = floatArrayOf(0f, 200f, 0f, 200f); val ys = floatArrayOf(0f, 0f, 30f, 30f)
+        val line = Cloud.outline(xs, ys, 20f)
+        assertTrue(line.size >= 48)
+        val px = line.filterIndexed { i, _ -> i % 2 == 0 }; val py = line.filterIndexed { i, _ -> i % 2 == 1 }
+        assertTrue(px.min() < -10f && px.max() > 210f)
+        // Every note stays inside: some outline point lies on each side of it.
+        for (i in xs.indices) assertTrue(py.any { it < ys[i] } && py.any { it > ys[i] })
+        // Not a box: the outline is no wider than the notes plus the pad.
+        assertTrue(px.min() >= -21f && px.max() <= 221f && py.min() >= -21f && py.max() <= 51f)
+    }
 }
 
 private fun File.walk() = walkTopDown()
