@@ -36,10 +36,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -72,7 +69,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -295,7 +291,7 @@ private fun App() {
         drawerState = drawer,
         drawerContent = {
             ModalDrawerSheet {
-                Sidebar({ scope.launch { drawer.close() } }, ask, onJump, { show = Show.Palette }, { show = Show.Settings })
+                Sidebar({ scope.launch { drawer.close() } }, ask, onJump) { show = Show.Settings }
             }
         },
     ) {
@@ -332,7 +328,7 @@ private fun App() {
                 if (doc != null && editing && imeVisible && !Hub.reading) {
                     Box(Modifier.imePadding()) { FormatBar(doc) { show = Show.LinkPicker } }
                 } else if (!imeVisible) {
-                    BottomBar(tab, { show = Show.Switcher }, { show = Show.Tabs }, { show = Show.Palette }, commands)
+                    BottomBar(tab, { show = Show.Switcher }, { show = Show.Tabs }) { show = Show.Palette }
                 }
             },
         ) { padding ->
@@ -395,36 +391,22 @@ private fun App() {
     }
 }
 
+/** Navigation and the views, one tap each; note actions are in the palette and the drawer. */
 @Composable
-private fun BottomBar(tab: TabState?, switcher: () -> Unit, tabs: () -> Unit, palette: () -> Unit, commands: List<Command>) {
-    var more by remember { mutableStateOf(false) }
+private fun BottomBar(tab: TabState?, switcher: () -> Unit, tabs: () -> Unit, palette: () -> Unit) {
     BottomAppBar {
         IconButton({ Hub.back() }, enabled = tab?.canBack == true) { Sym(R.drawable.sym_arrow_back, "Back") }
         IconButton({ Hub.forward() }, enabled = tab?.canForward == true) { Sym(R.drawable.sym_arrow_forward, "Forward") }
         Spacer(Modifier.weight(1f))
         IconButton(switcher) { Sym(R.drawable.sym_search, "Quick switcher") }
-        IconButton({ Hub.newNote() }) { Sym(R.drawable.sym_note_add, "New note") }
+        IconButton({ Hub.openView(Place.Graph) }) { Sym(R.drawable.sym_hub, "Graph view") }
+        IconButton({ Hub.openView(Place.Cards) }) { Sym(R.drawable.sym_dashboard, "Cards View") }
+        IconButton(palette) { Sym(R.drawable.sym_keyboard_command_key, "All commands") }
         IconButton(tabs) {
             BadgedBox({ if (Hub.tabs.size > 1) Badge { Text("${Hub.tabs.size}") } }) { Sym(R.drawable.sym_tab, "Tabs") }
         }
-        Box {
-            IconButton({ more = true }) { Sym(R.drawable.sym_more_vert, "More") }
-            DropdownMenu(more, { more = false }) {
-                for (c in commands.filter { it.label in menuCommands }) {
-                    DropdownMenuItem({ Text(c.label) }, { more = false; c.run() }, leadingIcon = { Sym(c.icon) })
-                }
-                HorizontalDivider()
-                DropdownMenuItem({ Text("All commands…") }, { more = false; palette() }, leadingIcon = { Sym(R.drawable.sym_keyboard_command_key) })
-            }
-        }
     }
 }
-
-/** The commands the overflow menu lists; the palette has them all. */
-private val menuCommands = setOf(
-    "Bookmark note", "Remove bookmark", "Rename note", "Move note", "Delete note", "Copy note",
-    "Graph view", "Cards View", "Settings",
-)
 
 @Composable
 private fun StatusLine(doc: Doc, onBacklinks: () -> Unit) {

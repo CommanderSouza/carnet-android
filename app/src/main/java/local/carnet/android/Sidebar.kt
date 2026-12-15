@@ -71,20 +71,9 @@ object Side {
 }
 
 @Composable
-fun Sidebar(close: () -> Unit, ask: (Ask) -> Unit, onJump: (String, Int) -> Unit, palette: () -> Unit, settings: () -> Unit) {
+fun Sidebar(close: () -> Unit, ask: (Ask) -> Unit, onJump: (String, Int) -> Unit, settings: () -> Unit) {
     val v = Hub.vault ?: return
     Column(Modifier.fillMaxHeight().width(330.dp)) {
-        // The desktop's ribbon.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ Hub.newNote(); close() }) { Sym(R.drawable.sym_note_add, "New note") }
-            IconButton({ Hub.newFolder()?.let { ask(Ask.Rename(it)) } }) { Sym(R.drawable.sym_create_new_folder, "New folder") }
-            IconButton({ Side.setExpanded(emptySet()) }) { Sym(R.drawable.sym_unfold_less, "Collapse all") }
-            IconButton({ Hub.openView(Place.Graph); close() }) { Sym(R.drawable.sym_hub, "Graph view") }
-            IconButton({ Hub.openView(Place.Cards); close() }) { Sym(R.drawable.sym_dashboard, "Cards View") }
-            IconButton({ close(); palette() }) { Sym(R.drawable.sym_keyboard_command_key, "Command palette") }
-            Spacer(Modifier.weight(1f))
-            IconButton({ close(); settings() }) { Sym(R.drawable.sym_settings, "Settings") }
-        }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             SideTab.entries.forEachIndexed { i, t ->
                 SegmentedButton(Side.tab == t, { Side.tab = t }, SegmentedButtonDefaults.itemShape(i, SideTab.entries.size), icon = { Sym(t.icon, null, Modifier.size(18.dp)) }) { Text(t.label, maxLines = 1) }
@@ -99,6 +88,14 @@ fun Sidebar(close: () -> Unit, ask: (Ask) -> Unit, onJump: (String, Int) -> Unit
             }
         }
         HorizontalDivider()
+        // The desktop's ribbon, at the bottom where the thumb reaches.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton({ Hub.newNote(); close() }) { Sym(R.drawable.sym_note_add, "New note") }
+            IconButton({ Hub.newFolder()?.let { ask(Ask.Rename(it)) } }) { Sym(R.drawable.sym_create_new_folder, "New folder") }
+            IconButton({ Side.setExpanded(emptySet()) }) { Sym(R.drawable.sym_unfold_less, "Collapse all") }
+            Spacer(Modifier.weight(1f))
+            IconButton({ close(); settings() }) { Sym(R.drawable.sym_settings, "Settings") }
+        }
         VaultSwitcher(ask)
     }
 }
