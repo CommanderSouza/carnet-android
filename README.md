@@ -5,6 +5,8 @@ notes app laid out like Obsidian and working on the same vaults: a plain folder 
 files. Both apps open the same vault, which [Navette](https://git.disroot.org/souzaricardo/navette-android)
 keeps in sync with the computer. Carnet does no syncing of its own.
 
+<img src="docs/screenshot.png" alt="Carnet for Android" width="320">
+
 ## Obsidian compatibility
 
 The vault stays exactly as Obsidian keeps it, so Obsidian, desktop Carnet and this app can share it:
