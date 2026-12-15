@@ -1,0 +1,185 @@
+package local.carnet.core
+
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Ported from the desktop's tests/vault.cpp and tests/markdown.cpp; both apps must agree. */
+class VaultTest {
+    private fun vault(): Vault {
+        val v = Vault(Files.createTempDirectory("carnet-vault").toFile())
+        v.write("Network/WiFi.md", "see [[Address]]")
+        v.write("Address.md", "home")
+        v.write("b note.md", "links [[address]] and [[Missing]]")
+        v.write("Untitled.canvas", "{}")
+        v.write(".obsidian/app.json", "{}")
+        v.scan()
+        return v
+    }
+
+    @Test fun scanAndResolve() {
+        val v = vault()
+        val e = v.entries
+        assertEquals(5, e.size, "hidden folders skipped")
+        assertTrue(e[0].folder && e[0].path == "Network", "folders first")
+        assertTrue(e[1].path == "Network/WiFi.md" && e[1].depth == 1 && e[1].name == "WiFi", "nested note")
+        assertTrue(e[2].name == "Address" && e[3].name == "b note", "files sorted by name")
+        assertEquals("canvas", e[4].kind)
+        assertEquals("Address.md", v.resolve("Address"))
+        assertEquals("Network/WiFi.md", v.resolve("Network/WiFi"))
+        assertNull(v.resolve("Missing"))
+        assertEquals(2, v.backlinks("Address.md").size, "backlinks, case-insensitive")
+        assertEquals(1, v.search("HOME").size)
+        assertEquals(1, v.search("HOME")[0].line)
+        assertEquals("Network/WiFi.md", v.match("wi").first())
+        assertEquals(listOf("Missing"), v.brokenLinks().map { it.target })
+        v.root.deleteRecursively()
+    }
+
+    @Test fun files() {
+        val v = vault()
+        assertEquals("Untitled.md", v.createNote(""))
+        assertEquals("Untitled 1.md", v.createNote(""))
+        assertEquals("Renamed.md", v.rename("Untitled.md", "Renamed"))
+        assertEquals("Network/Renamed.md", v.move("Renamed.md", "Network"))
+        assertFalse(v.exists("Renamed.md"))
+        assertEquals("Renamed.md", v.move("Network/Renamed.md", ""))
+        v.write("Network/Inner/x.md", "x")
+        assertFailsWith<Exception> { v.move("Network", "Network/Inner") }
+        assertTrue(v.exists("Network/Inner/x.md"))
+        v.write("Network/Renamed.md", "clash")
+        assertFailsWith<Exception> { v.move("Renamed.md", "Network") }
+        assertEquals("clash", v.read("Network/Renamed.md"))
+        v.trash("Network/Renamed.md")
+        v.trash("Network/Inner")
+        v.trash("Renamed.md")
+        assertTrue(!v.exists("Renamed.md") && v.exists(".trash/Renamed.md") && v.exists(".trash/Renamed 1.md"))
+        assertFalse(v.root.walk().any { it.name.endsWith(".carnet-tmp") }, "no temporary files left")
+        v.root.deleteRecursively()
+    }
+
+    @Test fun bookmarks() {
+        val v = vault()
+        v.write(".obsidian/bookmarks.json", """{"items":[{"type":"group","title":"G","items":[{"type":"file","path":"Address.md"}]}],"x":1}""")
+        assertTrue(v.bookmarked("Address.md"), "bookmark inside a group")
+        v.setBookmarked("b note.md", true)
+        assertTrue(v.bookmarked("b note.md") && v.bookmarks().size == 2)
+        assertTrue(v.read(".obsidian/bookmarks.json").contains("\"x\": 1"), "unknown fields kept")
+        v.setBookmarked("b note.md", false)
+        assertTrue(!v.bookmarked("b note.md") && v.bookmarked("Address.md"), "remove bookmark only")
+        v.renameBookmarks("Address.md", "Place.md")
+        assertTrue(v.bookmarked("Place.md"))
+        val before = v.fingerprint()
+        Thread.sleep(5)
+        v.write("Address.md", "home, changed")
+        assertTrue(v.fingerprint() != before, "fingerprint notices changes")
+        v.root.deleteRecursively()
+    }
+
+    @Test fun capture() {
+        val v = vault()
+        val at = java.time.LocalDateTime.of(2026, 12, 14, 9, 5)
+        v.capture("milk", now = at)
+        v.capture("eggs\nbread", now = at)
+        assertEquals("- [2026-12-14 09:05] milk\n- [2026-12-14 09:05] eggs bread\n", v.read("Quick Notes.md"))
+        v.root.deleteRecursively()
+    }
+
+    @Test fun naturalOrder() {
+        assertEquals(listOf("a2", "a10", "B"), listOf("B", "a10", "a2").sortedWith(nameOrder))
+    }
+}
+
+class MarkdownTest {
+    private val text = "---\ntags:\n  - home\n  - list\nstatus: draft\n---\n# Title\n\nSome **bold** and [[Other Note|alias]].\n" +
+        "- [ ] open task\n- [x] done task\n  - nested\n1. first\n\n> [!warning] Careful\n> body\n\n" +
+        "```fish\necho hi\n```\n| a | b |\n|---|---|\n| 1 | 2 |\n---\n#tag here\n"
+
+    @Test fun blocks() {
+        val b = Md.parse(text)
+        assertTrue(b.size >= 11)
+        assertEquals(Md.BlockKind.Properties, b[0].kind)
+        assertEquals(2, b[0].properties.size)
+        assertEquals("home, list", b[0].properties[0].second)
+        assertTrue(b[1].kind == Md.BlockKind.Heading && b[1].level == 1)
+        val p = b[2]
+        assertTrue(p.kind == Md.BlockKind.Paragraph && p.runs.size == 5, "paragraph runs: ${p.runs}")
+        assertEquals(Md.BOLD, p.runs[1].style)
+        assertEquals("bold", p.runs[1].text)
+        assertTrue(p.runs[3].kind == Md.Kind.WikiLink && p.runs[3].target == "Other Note" && p.runs[3].text == "alias")
+        assertTrue(b[3].task == 0 && b[4].task == 1 && b[5].level == 1, "tasks and nesting")
+        assertEquals("1.", b[6].marker)
+        assertTrue(b[7].kind == Md.BlockKind.Callout && b[7].marker == "warning" && b[7].title == "Careful")
+        assertTrue(b[8].kind == Md.BlockKind.Code && b[8].title == "fish" && b[8].code == "echo hi")
+        assertTrue(b[9].kind == Md.BlockKind.Table && b[9].rows.size == 2)
+        assertEquals(Md.BlockKind.Rule, b[10].kind)
+        assertTrue(b[11].runs[0].kind == Md.Kind.Tag && b[11].runs[0].target == "tag")
+    }
+
+    @Test fun inline() {
+        val c = Md.parse("- [ ] buy\n  more text\n- next\n")
+        assertTrue(c.size == 2 && c[0].code == "buy\nmore text", "list item continuation")
+        val h = Md.parseInline("[[Note#Part]]")
+        assertTrue(h[0].text == "Note › Part" && h[0].target == "Note")
+        val nested = Md.parseInline("**a *b* c**")
+        assertEquals(listOf(Md.BOLD, Md.BOLD or Md.ITALIC, Md.BOLD), nested.map { it.style })
+        assertEquals("ab", Md.plain(Md.parseInline("a%%hidden%%b")))
+    }
+
+    @Test fun tasksAndCounts() {
+        val on = Md.toggleTask(text, 9)
+        assertTrue(on.contains("- [x] open task"))
+        assertTrue(Md.toggleTask(on, 9).contains("- [ ] open task"))
+        assertEquals(3 to 16, Md.counts("---\na: b\n---\nhello wide world"))
+    }
+
+    @Test fun highlight() {
+        val s = Md.highlight("# H\ntext [[L]]")
+        assertTrue(s.any { it.mark == Md.Mark.Heading && it.start == 0 && it.end == 3 })
+        assertTrue(s.any { it.mark == Md.Mark.Link && it.start == 9 && it.end == 14 })
+    }
+
+    @Test fun tagsAndExcerpt() {
+        assertEquals(setOf("home", "list", "tag"), Notes.tags(text))
+        assertEquals(setOf("a", "b"), Notes.tags("---\ntags: [a, \"#b\"]\n---\n"))
+        val (lines, more) = Notes.excerpt("# Head\n#garden\n- [x] done\n> [!tip]\n```\n│ box │\n```\n", 10)
+        assertFalse(more)
+        assertTrue(lines[0].heading && !lines[1].heading, "a tag alone is not a heading")
+        assertTrue(lines[2].done && lines[2].prefix == "☑ ")
+        assertEquals("Tip", Md.plain(lines[3].runs))
+        assertTrue(lines[4].mono)
+        assertEquals(listOf("Title"), Notes.outline(text).map { it.text })
+    }
+
+    @Test fun cardOrder() {
+        val items = listOf("a" to 1L, "b" to 3L, "c" to 2L, "d" to 9L)
+        assertEquals(listOf("d", "b", "c", "a"), Notes.sortCards(items, listOf("c", "a"), { it.first }, { it.second }).map { it.first })
+    }
+
+    @Test fun json() {
+        val src = """{"a":[1,2.5,"x\"y",true,null],"b":{}}"""
+        assertEquals(src, Json.write(Json.parse(src), pretty = false))
+    }
+
+    @Test fun graph() {
+        val v = Vault(Files.createTempDirectory("carnet-graph").toFile())
+        v.write("A/one.md", "[[two]] #t")
+        v.write("B/two.md", "x")
+        v.write("three.md", "[[one]]")
+        v.scan()
+        val g = Graph(v, "", grouped = true, withTags = true) { runCatching { v.read(it) }.getOrNull() }
+        assertEquals(4, g.nodes.size)
+        assertEquals(3, g.edges.size)
+        assertEquals(listOf("", "A", "B"), g.groups)
+        while (g.step()) Unit
+        assertTrue(g.settled)
+        v.root.deleteRecursively()
+    }
+}
+
+private fun File.walk() = walkTopDown()
