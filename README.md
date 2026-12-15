@@ -1,0 +1,74 @@
+# Carnet for Android
+
+Carnet for Android is the phone side of [Carnet](https://git.disroot.org/souzaricardo/carnet), a
+notes app laid out like Obsidian and working on the same vaults: a plain folder of Markdown
+files. Both apps open the same vault, which [Navette](https://git.disroot.org/souzaricardo/navette-android)
+keeps in sync with the computer. Carnet does no syncing of its own.
+
+## Obsidian compatibility
+
+The vault stays exactly as Obsidian keeps it, so Obsidian, desktop Carnet and this app can share it:
+
+- Notes are `.md` files saved as typed, frontmatter included. Nothing is converted.
+- `[[Wikilinks]]`, `[[Note|alias]]`, `[[Note#Heading]]` and `![[embeds]]` resolve like Obsidian's
+  (exact path first, then by note name). Following a link to a missing note creates it.
+- Bookmarks are read from and written to `.obsidian/bookmarks.json`, groups and unknown fields kept.
+- Deleted notes go to the vault's `.trash` folder.
+- Carnet's own state (tabs, cards, graph, settings) lives in the app, never inside the vault.
+
+## Features
+
+The desktop's features, laid out for a phone:
+
+- **Notes**: an editor that colours the Markdown, with a formatting bar above the keyboard
+  (links to notes, tasks, lists, headings, bold, italic, strikethrough, highlight, code, quote;
+  Insert: external link, footnote, table, callout, rule, code and math blocks, comment) and undo.
+  A **Reading** view renders headings, lists, tappable tasks, callouts, quotes, tables, code,
+  properties, embedded pictures and notes, and links; long press a block to copy it, its Markdown
+  or the whole note. Notes save by themselves shortly after typing stops.
+- **Tabs** with back and forward history; a note opens in one tab only.
+- **Drawer**: Files (long press for new note or folder here, rename, move, delete, bookmark),
+  Search across all notes, Bookmarks, and the vault switcher.
+- **Right panel**: backlinks and unlinked mentions, outgoing links, tags, properties and the
+  outline (tap a heading to jump to it); the whole vault's tags and properties from the views.
+- **Graph view**: notes and their links with the desktop's forces. Pinch to zoom, drag to pan,
+  tap to open; long press a note to light it and its neighbours, and drag to move it. Display:
+  group by folder, folder clouds, shade by links, show tags, spacing, group spacing.
+- **Cards View**: every note as a card, bookmarks on top. Long press and drag a card onto another
+  to reorder; long press for its colour, size (width in columns, free height) and more.
+- **Quick switcher**, **command palette**, **missing links** (like `carnet check-links`) and
+  **Settings** (fonts and sizes for editing and reading, readable line length).
+- **Quick Notes**: share text to Carnet, or use the "Quick note" shortcut on its icon, to add
+  `- [YYYY-MM-DD HH:MM] TEXT` to `Quick Notes.md`, like the desktop's `carnet capture`.
+- Changes from Navette or other apps show up within two seconds. If a note changed elsewhere
+  while you typed, your version is saved and the other one is kept beside it.
+
+## Setting it up
+
+0. Install it with [Obtainium](https://obtainium.imranr.dev) from
+   `https://codeberg.org/souzaricardo/carnet-android`, or download the APK from the releases.
+1. Sync the vault to the phone with Navette (by default Carnet opens `Cloud/Notes`).
+2. Open Carnet and allow **All files access**, so it can read and write the notes.
+
+## Build
+
+```
+mise exec -- gradle testDebugUnitTest assembleDebug
+```
+
+The core (`local.carnet.core`) is a port of the desktop's vault and Markdown code, with its
+tests. The design is in [docs/PLAN.md](docs/PLAN.md). `fish tools/release.fish` publishes the
+version in `app/build.gradle.kts` (signed with the key in `~/.secrets/`).
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+## Credits
+
+Thanks to these open source projects:
+
+- [Obsidian](https://obsidian.md)'s vault format, which Carnet follows so the notes work in both.
+- [Jetpack Compose and Material 3](https://developer.android.com/jetpack/androidx) (Apache-2.0): the interface.
+- [Material Symbols](https://github.com/google/material-design-icons) (Apache-2.0): the icons.
+- [Kotlin coroutines](https://github.com/Kotlin/kotlinx.coroutines) (Apache-2.0): background work.
