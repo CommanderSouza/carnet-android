@@ -193,6 +193,9 @@ class MarkdownTest {
         for (i in xs.indices) assertTrue(py.any { it < ys[i] } && py.any { it > ys[i] })
         // Not a box: the outline is no wider than the notes plus the pad.
         assertTrue(px.min() >= -21f && px.max() <= 221f && py.min() >= -21f && py.max() <= 51f)
+        // Two notes far apart keep a neck: the outline does not pinch shut between them.
+        val neck = Cloud.outline(floatArrayOf(0f, 0f), floatArrayOf(0f, 400f), 20f)
+        for (j in 0 until neck.size / 2) assertTrue(neck[2 * j + 1] !in 40f..360f || kotlin.math.abs(neck[2 * j]) >= 8f)
     }
 }
 

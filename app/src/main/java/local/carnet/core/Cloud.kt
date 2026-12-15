@@ -10,8 +10,8 @@ import kotlin.math.sin
 /**
  * A folder's cloud in the graph: a free outline around its notes, the same as desktop Carnet's.
  * It starts as the hull of a ring around each note, then each point of the hull sinks toward the
- * group's middle until it is [pad] from its nearest note, at most a pad and a quarter deep, and
- * the outline is smoothed. So it hugs the notes, bends in where they leave a gap and has no set shape.
+ * group's middle until it is [pad] from its nearest note, at most a pad and a quarter deep and
+ * never nearer than half a pad to the lines joining the notes, and the outline is smoothed. So it hugs the notes, bends in where they leave a gap and has no set shape.
  */
 object Cloud {
     /** The outline around the points (x, y pairs) as x, y pairs, or empty without points. */
@@ -47,13 +47,21 @@ object Cloud {
         var cx = 0f; var cy = 0f
         for (i in 0 until n) { cx += xs[i]; cy += ys[i] }
         cx /= n; cy /= n
+        // Points never come nearer than half a pad to the lines joining the notes, so the outline
+        // cannot pinch shut between two notes far apart.
+        val joins = spine(xs, ys)
+        fun spineDistance(px: Float, py: Float): Float {
+            var d = Float.MAX_VALUE
+            for ((a, b) in joins) d = min(d, segmentDistance(px, py, xs[a], ys[a], xs[b], ys[b]))
+            return d
+        }
         val sunk = FloatArray(m)
         repeat(SINK_STEPS) {
             for (j in 0 until m) {
                 var near = Float.MAX_VALUE
                 for (i in 0 until n) near = min(near, hypot(x[j] - xs[i], y[j] - ys[i]))
                 val toMiddle = hypot(cx - x[j], cy - y[j])
-                val move = min(min((near - pad) * 0.5f, 1.25f * pad - sunk[j]), toMiddle * 0.5f)
+                val move = minOf((near - pad) * 0.5f, 1.25f * pad - sunk[j], toMiddle * 0.5f, spineDistance(x[j], y[j]) - pad * 0.5f)
                 if (move <= 0.25f || toMiddle == 0f) continue
                 x[j] += (cx - x[j]) / toMiddle * move; y[j] += (cy - y[j]) / toMiddle * move
                 sunk[j] += move
@@ -68,6 +76,37 @@ object Cloud {
             }
         }
         return FloatArray(m * 2) { if (it % 2 == 0) x[it / 2] else y[it / 2] }
+    }
+
+    /** Distance from (px, py) to the segment a-b. */
+    private fun segmentDistance(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
+        val dx = bx - ax; val dy = by - ay
+        val length = dx * dx + dy * dy
+        val t = if (length > 0) (((px - ax) * dx + (py - ay) * dy) / length).coerceIn(0f, 1f) else 0f
+        return hypot(px - ax - t * dx, py - ay - t * dy)
+    }
+
+    /** The shortest lines joining all the notes (Prim's minimum spanning tree), as index pairs. */
+    private fun spine(xs: FloatArray, ys: FloatArray): List<Pair<Int, Int>> {
+        val n = xs.size
+        val out = ArrayList<Pair<Int, Int>>()
+        val joined = BooleanArray(n)
+        val best = FloatArray(n) { Float.MAX_VALUE }
+        val from = IntArray(n)
+        var next = 0
+        for (round in 0 until n) {
+            joined[next] = true
+            if (round > 0) out += from[next] to next
+            val at = next
+            var nearest = Float.MAX_VALUE
+            for (i in 0 until n) {
+                if (joined[i]) continue
+                val d = hypot(xs[i] - xs[at], ys[i] - ys[at])
+                if (d < best[i]) { best[i] = d; from[i] = at }
+                if (best[i] < nearest) { nearest = best[i]; next = i }
+            }
+        }
+        return out
     }
 
     /** The convex hull, counter-clockwise (Andrew's monotone chain). */
