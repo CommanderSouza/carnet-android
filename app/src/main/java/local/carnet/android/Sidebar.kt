@@ -166,7 +166,7 @@ private fun FileTree(close: () -> Unit, ask: (Ask) -> Unit) {
             val isOpen = e.path in expanded
             EntryRow(e, e.depth, isOpen, e.path == open, {
                 if (e.folder) Side.setExpanded(if (isOpen) expanded - e.path else expanded + e.path)
-                else if (e.note) { Hub.openNote(e.path); close() }
+                else if (Hub.opensHere(e.path)) { Hub.openNote(e.path); close() }
                 else Hub.openFile(e.path)
             }, ask, close)
         }
@@ -228,7 +228,7 @@ private fun BookmarkList(close: () -> Unit, ask: (Ask) -> Unit) {
                 when (b.type) {
                     "file" -> ItemRow(R.drawable.sym_bookmark_fill1, b.title.ifEmpty { noteName(b.path) }, parentOf(b.path).ifEmpty { null },
                         trailing = { IconButton({ menu = true }) { Sym(R.drawable.sym_more_vert, "More") } }) {
-                        if (b.path.endsWith(".md")) { Hub.openNote(b.path); close() } else Hub.openFile(b.path)
+                        if (Hub.opensHere(b.path)) { Hub.openNote(b.path); close() } else Hub.openFile(b.path)
                     }
                     "folder" -> ItemRow(R.drawable.sym_folder, b.title.ifEmpty { b.path.substringAfterLast('/') }) {
                         Side.tab = SideTab.Files

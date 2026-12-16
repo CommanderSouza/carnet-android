@@ -75,6 +75,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
 import local.carnet.core.Md
+import local.carnet.core.Table
 import local.carnet.core.noteName
 import java.io.File
 
@@ -313,7 +314,11 @@ private fun App() {
                     actions = {
                         if (notePath != null) {
                             IconButton({ Hub.flushAll(); Hub.reading = !Hub.reading; Hub.saveSettings() }) {
-                                Sym(if (Hub.reading) R.drawable.sym_edit_note else R.drawable.sym_menu_book, if (Hub.reading) "Edit" else "Reading view")
+                                val table = Table.formatFor(notePath) != null
+                                Sym(
+                                    if (Hub.reading) R.drawable.sym_edit_note else if (table) R.drawable.sym_table else R.drawable.sym_menu_book,
+                                    if (Hub.reading) "Edit" else if (table) "Table view" else "Reading view",
+                                )
                             }
                             IconButton({ show = Show.Panel(notePath, null) }) { Sym(R.drawable.sym_side_navigation, "Backlinks, links and outline") }
                         } else if (place != null) {
@@ -339,7 +344,9 @@ private fun App() {
                         if (doc == null) Gone(place.path) else {
                             val j = jump?.takeIf { it.first == place.path }?.second
                             val footer = @Composable { StatusLine(doc) { show = Show.Panel(place.path, null) } }
-                            if (Hub.reading) ReadingView(place.path, doc.value.text, j, { jump = null }, onTag, footer)
+                            val table = Table.formatFor(place.path)
+                            if (Hub.reading && table != null) TableFileView(doc.value.text, table, footer)
+                            else if (Hub.reading) ReadingView(place.path, doc.value.text, j, { jump = null }, onTag, footer)
                             else EditorView(doc, j, { jump = null }, focus, { editing = it }, footer)
                         }
                     }
@@ -355,7 +362,7 @@ private fun App() {
         null -> Unit
         Show.Switcher -> QuickSwitcher({ show = null }) { p, create ->
             show = null
-            if (create) Hub.follow(p) else if (p.endsWith(".md")) Hub.openNote(p) else Hub.openFile(p)
+            if (create) Hub.follow(p) else if (Hub.opensHere(p)) Hub.openNote(p) else Hub.openFile(p)
         }
         Show.LinkPicker -> QuickSwitcher({ show = null }, "Link to a note") { p, _ ->
             show = null
@@ -411,11 +418,19 @@ private fun BottomBar(tab: TabState?, switcher: () -> Unit, tabs: () -> Unit, pa
 @Composable
 private fun StatusLine(doc: Doc, onBacklinks: () -> Unit) {
     val v = Hub.vault ?: return
-    val (words, chars) = remember(doc.value.text) { Md.counts(doc.value.text) }
-    val backlinks = remember(doc.path, Hub.revision, Hub.texts) { v.backlinks(doc.path, Hub.corpus()).size }
+    val format = Table.formatFor(doc.path)
+    val line = if (format != null) {
+        val shape = remember(doc.value.text) { Table.parse(doc.value.text, format) }
+        val rows = (shape.rows.size - 1).coerceAtLeast(0)
+        "$rows row${if (rows == 1) "" else "s"}  ·  ${shape.columns} column${if (shape.columns == 1) "" else "s"}"
+    } else {
+        val (words, chars) = remember(doc.value.text) { Md.counts(doc.value.text) }
+        val backlinks = remember(doc.path, Hub.revision, Hub.texts) { v.backlinks(doc.path, Hub.corpus()).size }
+        "$backlinks backlinks  ·  $words words  ·  $chars characters"
+    }
     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center) {
         TextButton(onBacklinks) {
-            Text("$backlinks backlinks  ·  $words words  ·  $chars characters", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(line, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

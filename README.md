@@ -28,6 +28,9 @@ The desktop's features, laid out for a phone:
   A **Reading** view renders headings, lists, tappable tasks, callouts, quotes, tables, code,
   properties, embedded pictures and notes, and links; long press a block to copy it, its Markdown
   or the whole note. Notes save by themselves shortly after typing stops.
+- **Tables**: `.tsv` and `.csv` files open in Carnet too. Reading view shows them as a table
+  whose header row stays at the top; a wide table scrolls sideways, and a long press copies a
+  row. The edit view shows the plain text, and the status line counts rows and columns.
 - **Tabs** with back and forward history; a note opens in one tab only.
 - **Drawer**: Files (long press for new note or folder here, rename, move, delete, bookmark),
   Search across all notes, Bookmarks, and the vault switcher.

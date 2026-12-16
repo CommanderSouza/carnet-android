@@ -199,4 +199,36 @@ class MarkdownTest {
     }
 }
 
+/** Ported from the desktop's tests/table.cpp; both apps must agree. */
+class TableTest {
+    @Test fun formats() {
+        assertEquals(Table.Format.Tsv, Table.formatFor("Hardware/games.TSV"))
+        assertEquals(Table.Format.Csv, Table.formatFor("list.csv"))
+        assertNull(Table.formatFor("notes.md"))
+        assertNull(Table.formatFor("dir.csv/file"))
+    }
+
+    @Test fun tsv() {
+        val t = Table.parse("\uFEFFtitle\tstore\thours\r\n\"Quoted\" game\tSteam\t3\r\n\r\nShort\tGOG\n", Table.Format.Tsv)
+        assertEquals(3, t.rows.size); assertEquals(3, t.columns)
+        assertEquals("title", t.rows[0][0], "byte order mark dropped")
+        assertEquals("\"Quoted\" game", t.rows[1][0], "tsv keeps quotes")
+        assertEquals(listOf("Short", "GOG", ""), t.rows[2], "short row padded")
+        assertEquals(1, Table.parse("a\tb", Table.Format.Tsv).rows.size)
+        assertTrue(Table.parse("", Table.Format.Tsv).rows.isEmpty())
+        assertEquals(2, Table.parse("a\t\n", Table.Format.Tsv).rows[0].size)
+    }
+
+    @Test fun csv() {
+        val t = Table.parse("name,note\n\"Smith, J\",\"said \"\"hi\"\"\nthen left\"\n,\"\"\n", Table.Format.Csv)
+        assertEquals(3, t.rows.size)
+        assertEquals("Smith, J", t.rows[1][0])
+        assertEquals("said \"hi\"\nthen left", t.rows[1][1])
+        assertEquals(listOf("", ""), t.rows[2])
+        assertEquals("a\tb c", Table.joinRow(listOf("a", "b c"), Table.Format.Tsv))
+        assertEquals("\"Smith, J\",\"said \"\"hi\"\"\",x", Table.joinRow(listOf("Smith, J", "said \"hi\"", "x"), Table.Format.Csv))
+        assertEquals(listOf(t.rows[1]), Table.parse(Table.joinRow(t.rows[1], Table.Format.Csv), Table.Format.Csv).rows)
+    }
+}
+
 private fun File.walk() = walkTopDown()

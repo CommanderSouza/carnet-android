@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import local.carnet.core.Json
 import local.carnet.core.Md
+import local.carnet.core.Table
 import local.carnet.core.Vault
 import local.carnet.core.noteName
 import local.carnet.core.parentOf
@@ -406,10 +407,13 @@ object Hub {
         val v = vault ?: return
         if (target.isBlank()) return
         val path = v.resolveFile(target)
-        if (path != null) { if (path.endsWith(".md")) openNote(path, newTab) else openFile(path); return }
+        if (path != null) { if (opensHere(path)) openNote(path, newTab) else openFile(path); return }
         val folder = parentOf(target)
         newNote(folder, noteName(target))
     }
+
+    /** Notes, and TSV and CSV tables, open in Carnet; other files go to the phone's apps. */
+    fun opensHere(path: String) = path.endsWith(".md") || Table.formatFor(path) != null
 
     var openFileHandler: ((File) -> Unit)? = null
     fun openFile(path: String) { vault?.absolute(path)?.let { f -> openFileHandler?.invoke(f) } }
