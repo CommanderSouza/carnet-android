@@ -37,7 +37,8 @@ class Graph(
         val random = Random(42) // the same start every time, so the graph keeps its shape
         fun spread() = random.nextFloat() * 400f - 200f
         val inside = if (folder.isEmpty()) "" else "$folder/"
-        val found = vault.notes.filter { it.path.startsWith(inside) }.map { e ->
+        // TSV and CSV tables open in Carnet, so they are dots too; other files are not.
+        val found = vault.entries.filter { !it.folder && (it.note || Table.formatFor(it.path) != null) && it.path.startsWith(inside) }.map { e ->
             val rest = e.path.substring(inside.length)
             e.path to (if ('/' in rest) rest.substringBefore('/') else "")
         }
@@ -60,6 +61,7 @@ class Graph(
         val tagIndex = HashMap<String, Int>()
         val noteCount = nodes.size
         for (n in 0 until noteCount) {
+            if (Table.formatFor(nodes[n].path) != null) continue // a table's cells are data, not links or tags
             val text = texts(nodes[n].path) ?: continue
             if (withTags) {
                 for (tag in Notes.tags(text)) {

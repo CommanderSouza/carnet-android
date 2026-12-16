@@ -406,7 +406,7 @@ object Hub {
     fun follow(target: String, newTab: Boolean = false) {
         val v = vault ?: return
         if (target.isBlank()) return
-        val path = v.resolveFile(target)
+        val path = v.resolve(target)
         if (path != null) { if (opensHere(path)) openNote(path, newTab) else openFile(path); return }
         val folder = parentOf(target)
         newNote(folder, noteName(target))

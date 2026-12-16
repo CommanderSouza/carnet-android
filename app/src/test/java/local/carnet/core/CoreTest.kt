@@ -38,6 +38,13 @@ class VaultTest {
         assertEquals(1, v.search("HOME")[0].line)
         assertEquals("Network/WiFi.md", v.match("wi").first())
         assertEquals(listOf("Missing"), v.brokenLinks().map { it.target })
+        // Files other than notes link by their full name from anywhere, like Obsidian's attachments.
+        v.write("Lists/games.tsv", "title\tstore\n")
+        v.write("Play.md", "see [[GAMES.tsv]]")
+        v.scan()
+        assertEquals("Lists/games.tsv", v.resolve("games.tsv"))
+        assertNull(v.resolve("games"), "a file is not found without its extension")
+        assertEquals(listOf("Play.md"), v.backlinks("Lists/games.tsv"))
         v.root.deleteRecursively()
     }
 

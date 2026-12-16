@@ -200,19 +200,20 @@ class Vault(val root: File) {
         if (!from.renameTo(to)) throw IOException("Could not move to the trash.")
     }
 
-    /** Resolves a [[wikilink]] target the way Obsidian does: exact path first, then by note name. */
+    /**
+     * Resolves a [[wikilink]] target the way Obsidian does: exact path first, then by note name,
+     * then other files ([[games.tsv]], [[photo.png]]) by their full file name.
+     */
     fun resolve(target: String): String? {
         val wanted = target.trimEnd(' ')
         if (wanted.isEmpty()) return null
         val withMd = if (wanted.endsWith(".md")) wanted else "$wanted.md"
         for (c in listOf(wanted, withMd)) entries.firstOrNull { !it.folder && it.path == c }?.let { return it.path }
         val n = fold(noteName(withMd))
-        return entries.filter { it.note && fold(it.name) == n }.minByOrNull { it.depth }?.path
+        entries.filter { it.note && fold(it.name) == n }.minByOrNull { it.depth }?.let { return it.path }
+        val file = fold(wanted.substringAfterLast('/'))
+        return entries.filter { !it.folder && !it.note && fold(it.path.substringAfterLast('/')) == file }.minByOrNull { it.depth }?.path
     }
-
-    /** Embeds also find attachments by file name. */
-    fun resolveFile(target: String): String? =
-        resolve(target) ?: entries.firstOrNull { !it.folder && (it.path == target || it.path.substringAfterLast('/') == target) }?.path
 
     private fun textOf(path: String, cache: Map<String, String>?): String? =
         cache?.get(path) ?: runCatching { read(path) }.getOrNull()
@@ -247,8 +248,7 @@ class Vault(val root: File) {
             text.lineSequence().forEachIndexed { n, line ->
                 for (link in linkTargets(line)) {
                     if (link.target.isEmpty()) continue
-                    val found = if (link.embed) resolveFile(link.target) != null else resolve(link.target) != null
-                    if (!found) out.add(BrokenLink(e.path, n + 1, link.target, link.embed))
+                    if (resolve(link.target) == null) out.add(BrokenLink(e.path, n + 1, link.target, link.embed))
                 }
             }
         }

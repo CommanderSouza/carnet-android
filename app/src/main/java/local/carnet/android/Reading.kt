@@ -100,7 +100,7 @@ fun annotate(runs: List<Md.Run>, colors: MdColors, onLink: (Md.Run) -> Unit): An
             Md.Kind.Text -> withStyle(base) { append(r.text) }
             else -> {
                 val color = if (r.kind == Md.Kind.Tag) colors.tag else colors.link
-                val known = r.kind != Md.Kind.WikiLink || Hub.vault?.resolveFile(r.target) != null
+                val known = r.kind != Md.Kind.WikiLink || Hub.vault?.resolve(r.target) != null
                 val ls = base.merge(SpanStyle(color = if (known) color else color.copy(alpha = 0.6f), textDecoration = if (r.kind == Md.Kind.Tag) null else TextDecoration.Underline))
                 withLink(LinkAnnotation.Clickable(r.kind.name + r.target, TextLinkStyles(ls)) { onLink(r) }) { append(r.text) }
             }
@@ -270,7 +270,7 @@ private val imageKinds = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"
 @Composable
 private fun EmbedView(run: Md.Run, base: TextStyle, colors: MdColors, onLink: (Md.Run) -> Unit, depth: Int) {
     val v = Hub.vault ?: return
-    val path = v.resolveFile(run.target)
+    val path = v.resolve(run.target)
     if (path == null) {
         Text(annotate(listOf(run.copy(text = run.text)), colors, onLink), style = base.copy(color = colors.muted))
         return

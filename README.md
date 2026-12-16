@@ -30,7 +30,8 @@ The desktop's features, laid out for a phone:
   or the whole note. Notes save by themselves shortly after typing stops.
 - **Tables**: `.tsv` and `.csv` files open in Carnet too. Reading view shows them as a table
   whose header row stays at the top; a wide table scrolls sideways, and a long press copies a
-  row. The edit view shows the plain text, and the status line counts rows and columns.
+  row. The edit view shows the plain text, and the status line counts rows and columns. Tables
+  are dots in the graph view, linked to the notes that mention them (`[[games.tsv]]`).
 - **Tabs** with back and forward history; a note opens in one tab only.
 - **Drawer**: Files (long press for new note or folder here, rename, move, delete, bookmark),
   Search across all notes, Bookmarks, and the vault switcher.
