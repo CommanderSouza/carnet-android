@@ -142,7 +142,7 @@ fun ReadingView(path: String, text: String, jump: Int?, onJumped: () -> Unit, on
             state = state,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp),
         ) {
-            item { Text(noteName(path), style = base.copy(fontSize = (Hub.readSize * 1.9f).sp, lineHeight = (Hub.readSize * 2.3f).sp, fontWeight = FontWeight.Bold), modifier = Modifier.padding(bottom = 12.dp)) }
+            // No title item: the note's name is already in the top bar. Items are now the blocks, so a jump lands on its block.
             itemsIndexed(blocks) { _, b ->
                 BlockView(path, text, b, base, colors, onLink, depth = 0)
             }
