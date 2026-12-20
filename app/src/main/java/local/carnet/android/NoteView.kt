@@ -47,7 +47,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import local.carnet.core.Md
-import local.carnet.core.noteName
 
 /** Colours the Markdown as it is typed; nothing changes length, so the caret stays put. */
 private class Highlight(val colors: MdColors) : VisualTransformation {
@@ -112,14 +111,10 @@ fun EditorView(doc: Doc, jump: Int?, onJumped: () -> Unit, focus: FocusRequester
     val style = TextStyle(fontFamily = fontOf(Hub.editFont), fontSize = Hub.editSize.sp, lineHeight = (Hub.editSize * 1.5f).sp, color = colors.text)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.fillMaxSize().then(if (Hub.readable) Modifier.widthIn(max = 720.dp) else Modifier).verticalScroll(scroll).padding(horizontal = 20.dp)) {
-            Text(
-                noteName(doc.path), Modifier.padding(top = 8.dp, bottom = 12.dp),
-                style = style.copy(fontSize = (Hub.editSize * 1.9f).sp, lineHeight = (Hub.editSize * 2.3f).sp, fontWeight = FontWeight.Bold),
-            )
             BasicTextField(
                 doc.value,
                 { v -> if (v.text != doc.value.text) history.record(doc.value); Hub.edit(doc, v) },
-                Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { onFocus(it.isFocused) }.padding(bottom = 8.dp),
+                Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { onFocus(it.isFocused) }.padding(top = 8.dp, bottom = 8.dp),
                 textStyle = style,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 visualTransformation = remember(colors) { Highlight(colors) },
