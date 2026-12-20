@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -179,7 +181,9 @@ fun BlockView(path: String, text: String, b: Md.Block, base: TextStyle, colors: 
             Md.BlockKind.Paragraph -> Text(annotate(b.runs, colors, onLink), mod, style = base)
             Md.BlockKind.ListItem -> Row(mod.padding(start = (b.level * 20).dp), verticalAlignment = Alignment.Top) {
                 if (b.task >= 0) {
-                    Checkbox(b.task == 1, { if (depth == 0) Hub.toggleTask(path, b.line) }, Modifier.size(28.dp).padding(end = 4.dp))
+                    Box(Modifier.width(28.dp).height(with(LocalDensity.current) { base.lineHeight.toDp() }), Alignment.Center) {
+                        Checkbox(b.task == 1, { if (depth == 0) Hub.toggleTask(path, b.line) }, Modifier.requiredSize(28.dp))
+                    }
                     Spacer(Modifier.width(4.dp))
                 } else {
                     Text(b.marker, style = base.copy(color = colors.muted), modifier = Modifier.widthIn(min = 18.dp))
