@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -206,7 +207,13 @@ fun BlockView(path: String, text: String, b: Md.Block, base: TextStyle, colors: 
                     Spacer(Modifier.width(6.dp))
                 }
                 val done = b.task == 1
-                Text(annotate(b.runs, colors, onLink), style = if (done) base.copy(color = colors.muted, textDecoration = TextDecoration.LineThrough) else base)
+                // Task text sits a little lower, so it reads level with its box.
+                val drop = if (b.task >= 0) with(LocalDensity.current) { (Hub.readSize * 0.1f).sp.toDp() } else 0.dp
+                Text(
+                    annotate(b.runs, colors, onLink),
+                    Modifier.offset(y = drop),
+                    style = if (done) base.copy(color = colors.muted, textDecoration = TextDecoration.LineThrough) else base,
+                )
             }
             Md.BlockKind.Quote -> Row(mod.height(IntrinsicSize.Min)) {
                 Box(Modifier.width(3.dp).fillMaxHeight().background(colors.muted.copy(alpha = 0.5f)))
