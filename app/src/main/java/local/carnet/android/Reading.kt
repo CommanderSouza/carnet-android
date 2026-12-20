@@ -2,6 +2,9 @@ package local.carnet.android
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -29,7 +31,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -181,8 +182,23 @@ fun BlockView(path: String, text: String, b: Md.Block, base: TextStyle, colors: 
             Md.BlockKind.Paragraph -> Text(annotate(b.runs, colors, onLink), mod, style = base)
             Md.BlockKind.ListItem -> Row(mod.padding(start = (b.level * 20).dp), verticalAlignment = Alignment.Top) {
                 if (b.task >= 0) {
-                    Box(Modifier.width(28.dp).height(with(LocalDensity.current) { base.lineHeight.toDp() }), Alignment.Center) {
-                        Checkbox(b.task == 1, { if (depth == 0) Hub.toggleTask(path, b.line) }, Modifier.requiredSize(28.dp))
+                    // A box the size of the text, centred on the first line; the whole line height is the tap area.
+                    val density = LocalDensity.current
+                    val box = with(density) { (Hub.readSize * 0.85f).sp.toDp() }
+                    val checked = b.task == 1
+                    Box(
+                        Modifier.width(box + 8.dp).height(with(density) { base.lineHeight.toDp() })
+                            .clickable(enabled = depth == 0, role = Role.Checkbox) { Hub.toggleTask(path, b.line) },
+                        Alignment.CenterStart,
+                    ) {
+                        val c = MaterialTheme.colorScheme
+                        Box(
+                            Modifier.size(box).clip(RoundedCornerShape(3.dp))
+                                .then(if (checked) Modifier.background(c.primary) else Modifier.border(1.5.dp, c.onSurfaceVariant, RoundedCornerShape(3.dp))),
+                            Alignment.Center,
+                        ) {
+                            if (checked) Icon(painterResource(R.drawable.sym_check), null, Modifier.size(box), tint = c.onPrimary)
+                        }
                     }
                     Spacer(Modifier.width(4.dp))
                 } else {
