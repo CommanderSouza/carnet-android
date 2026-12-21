@@ -249,7 +249,12 @@ class AttachTest {
 
     @Test fun settingsAndFolders() {
         val v = vault()
-        assertEquals(Attach.Settings(), Attach.readSettings(v), "Obsidian defaults")
+        assertEquals(Attach.Settings("Images", false, "shortest"), Attach.readSettings(v), "no app.json: Images, Obsidian's links")
+        v.write(".obsidian/app.json", """{"useMarkdownLinks":false}""")
+        assertEquals("Images", Attach.readSettings(v).folder, "app.json without the key keeps Images")
+        v.write(".obsidian/app.json", """{"attachmentFolderPath":"/"}""")
+        assertEquals("/", Attach.readSettings(v).folder, "an explicit top level is kept")
+        assertEquals("", Attach.folderFor(Attach.readSettings(v), "Daily/Today.md"))
         v.write(".obsidian/app.json", """{"attachmentFolderPath":"./assets","useMarkdownLinks":true,"newLinkFormat":"relative"}""")
         assertEquals(Attach.Settings("./assets", true, "relative"), Attach.readSettings(v))
         assertEquals("", Attach.folderFor(Attach.Settings("/"), "Daily/Today.md"), "vault folder")
@@ -289,12 +294,27 @@ class AttachTest {
         assertEquals("![[Daily/assets/Pasted image 1.png]]", Attach.embed(v, Attach.Settings(linkFormat = "absolute"), "Daily/Today.md", first))
         v.write("Other/Pasted image 1.png", "x"); v.scan()
         assertEquals("![[Daily/assets/Pasted image 1.png]]", Attach.embed(v, Attach.Settings(), "Daily/Today.md", first), "a shared name needs the path")
-        assertEquals("a-b-.png", Attach.store(v, Attach.Settings(), "Top.md", "a:b?.png", png), "unsafe characters replaced")
+        assertEquals("Images/a-b-.png", Attach.store(v, Attach.Settings(), "Top.md", "a:b?.png", png), "unsafe characters replaced")
         assertEquals(first, Attach.resolve(v, "Daily/Today.md", "assets/Pasted%20image%201.png"), "relative to the note")
         assertEquals(first, Attach.resolve(v, "Daily/Today.md", "<Daily/assets/Pasted image 1.png>"), "from the vault top")
         assertEquals(second, Attach.resolve(v, "Top.md", "Pasted image 1 1.png"), "by name anywhere")
         assertNull(Attach.resolve(v, "Daily/Today.md", "../../etc/passwd"), "never outside the vault")
         assertNull(Attach.resolve(v, "Top.md", "https://example.com/a.png"), "web pictures are not fetched")
+    }
+
+    @Test fun imagesFolderByDefault() {
+        val v = vault()
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+        val pasted = Attach.store(v, Attach.readSettings(v), "Daily/Today.md", "Pasted image 0.png", png)
+        assertEquals("Images/Pasted image 0.png", pasted)
+        assertTrue(v.absolute("Images/Pasted image 0.png").isFile, "Images made on first use")
+        assertEquals("![[Pasted image 0.png]]", Attach.embed(v, Attach.Settings(), "Daily/Today.md", pasted), "embedded by name")
+        assertEquals(pasted, Attach.resolve(v, "Daily/Today.md", "Pasted image 0.png"), "wikilink found in Images")
+        assertEquals("![](Pasted%20image%200.png)", Attach.embed(v, Attach.Settings(markdownLinks = true), "Daily/Today.md", pasted))
+        assertEquals(pasted, Attach.resolve(v, "Daily/Today.md", "Pasted%20image%200.png"), "markdown link found in Images")
+        val relative = Attach.Settings(markdownLinks = true, linkFormat = "relative")
+        assertEquals("![](../Images/Pasted%20image%200.png)", Attach.embed(v, relative, "Daily/Today.md", pasted))
+        assertEquals(pasted, Attach.resolve(v, "Daily/Today.md", "../Images/Pasted%20image%200.png"), "relative link to Images")
     }
 
     @Test fun pictureMarkdown() {

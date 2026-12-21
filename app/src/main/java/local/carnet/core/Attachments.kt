@@ -15,12 +15,18 @@ import java.time.format.DateTimeFormatter
  */
 object Attach {
     /**
-     * [folder] is Obsidian's "Default location for new attachments": "/" the vault's top level
-     * (Obsidian's default), "./" the note's folder, "./name" a folder beside the note, "name" a
-     * vault folder. [markdownLinks] is "Use [[Wikilinks]]" turned off; [linkFormat] is shortest,
-     * relative or absolute.
+     * The folder new pictures go to when the vault's app.json does not say: "Images" at the vault's
+     * top, made on first use. (Obsidian's own default is the top level; set it explicitly as "/".)
      */
-    data class Settings(val folder: String = "/", val markdownLinks: Boolean = false, val linkFormat: String = "shortest")
+    const val DEFAULT_FOLDER = "Images"
+
+    /**
+     * [folder] is Obsidian's "Default location for new attachments": "/" the vault's top level,
+     * "./" the note's folder, "./name" a folder beside the note, "name" a vault folder; unset in
+     * app.json, [DEFAULT_FOLDER]. [markdownLinks] is "Use [[Wikilinks]]" turned off; [linkFormat]
+     * is shortest, relative or absolute.
+     */
+    data class Settings(val folder: String = DEFAULT_FOLDER, val markdownLinks: Boolean = false, val linkFormat: String = "shortest")
 
     /** A width and optional height in pixels, from "300" or "300x200". */
     data class Size(val width: Int, val height: Int = 0)
@@ -32,7 +38,8 @@ object Attach {
         val m = runCatching { Json.parse(vault.absolute(".obsidian/app.json").readText()) as? Map<*, *> }.getOrNull()
             ?: return Settings()
         return Settings(
-            folder = (m["attachmentFolderPath"] as? String)?.ifEmpty { "/" } ?: "/",
+            // Only an explicit setting moves pictures out of Images, an explicit "/" (top level) included.
+            folder = (m["attachmentFolderPath"] as? String)?.ifEmpty { "/" } ?: DEFAULT_FOLDER,
             markdownLinks = m["useMarkdownLinks"] as? Boolean ?: false,
             linkFormat = m["newLinkFormat"] as? String ?: "shortest",
         )

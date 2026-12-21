@@ -15,9 +15,14 @@ The vault stays exactly as Obsidian keeps it, so Obsidian, desktop Carnet and th
 - `[[Wikilinks]]`, `[[Note|alias]]`, `[[Note#Heading]]` and `![[embeds]]` resolve like Obsidian's
   (exact path first, then by note name). Following a link to a missing note creates it.
 - Pictures are attachments, as in Obsidian: a picked or shared picture is saved in the vault's
-  attachment folder and embedded in the note, following the vault's own Obsidian settings in
-  `.obsidian/app.json` (Default location for new attachments, Use `[[Wikilinks]]`, New link
-  format), the same way desktop Carnet does. `![[photo.png]]`, `![](photo%20one.png)` and
+  attachment folder and embedded in the note. By default that folder is `Images` at the top of the
+  vault (made the first time a picture is added), not the vault's top level. When the vault's
+  `.obsidian/app.json` sets `attachmentFolderPath` (Default location for new attachments: `/` the
+  vault's top level, `name` a vault folder, `./` the note's folder, `./name` a folder beside the
+  note), that is used instead, and Use `[[Wikilinks]]` and New link format are followed too, the
+  same way desktop Carnet does. `![[photo.png]]` is found by name, wherever the picture is.
+  To make Obsidian use the same folder, set its Default location for new attachments to "In the
+  folder specified below" and `Images`. `![[photo.png]]`, `![](photo%20one.png)` and
   Obsidian's sizes (`|300`, `|300x200`) all show in the reading view. Pictures on the web are not
   fetched; their address shows as a link.
 - Bookmarks are read from and written to `.obsidian/bookmarks.json`, groups and unknown fields kept.
