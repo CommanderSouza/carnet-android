@@ -105,9 +105,26 @@ class MainActivity : ComponentActivity() {
         Hub.stop()
     }
 
-    /** Text shared from another app goes to Quick Notes, like the desktop's `carnet capture`. */
+    /**
+     * Text shared from another app goes to Quick Notes, like the desktop's `carnet capture`.
+     * Shared pictures go there too, saved in the vault's attachment folder like Obsidian's.
+     */
     private fun handleShare(intent: Intent?): Boolean {
-        if (intent?.action != Intent.ACTION_SEND) return false
+        if (intent == null) return false
+        if (intent.action == Intent.ACTION_SEND_MULTIPLE || (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true)) {
+            val uris = if (intent.action == Intent.ACTION_SEND) listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
+                else intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            val ok = uris.isNotEmpty() && Environment.isExternalStorageManager() && Hub.capturePictures(this, uris)
+            val message = when {
+                ok -> if (uris.size == 1) "Picture added to Quick Notes" else "Pictures added to Quick Notes"
+                !Environment.isExternalStorageManager() -> "Open Carnet once to choose the vault"
+                else -> "Carnet could not read the picture"
+            }
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            finish()
+            return true
+        }
+        if (intent.action != Intent.ACTION_SEND) return false
         val text = listOfNotNull(intent.getStringExtra(Intent.EXTRA_SUBJECT), intent.getStringExtra(Intent.EXTRA_TEXT))
             .filter { it.isNotBlank() }.distinct().joinToString(" ")
         val ok = text.isNotBlank() && Environment.isExternalStorageManager() && Hub.capture(text)

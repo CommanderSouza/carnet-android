@@ -1,6 +1,24 @@
 package local.carnet.android
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import kotlinx.coroutines.launch
+import local.carnet.core.Attach
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
@@ -28,7 +46,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,6 +119,10 @@ fun annotate(runs: List<Md.Run>, colors: MdColors, onLink: (Md.Run) -> Unit): An
         val base = styleOf(r.style, colors)
         when (r.kind) {
             Md.Kind.Text -> withStyle(base) { append(r.text) }
+            // Where a picture cannot stand on its own (a heading, a table cell), its name opens it.
+            Md.Kind.Image -> withLink(LinkAnnotation.Clickable("Image" + r.target, TextLinkStyles(base.merge(SpanStyle(color = colors.link))))) { onLink(r) }) {
+                append(r.text.ifEmpty { Attach.decode(r.target).substringAfterLast('/') })
+            }
             else -> {
                 val color = if (r.kind == Md.Kind.Tag) colors.tag else colors.link
                 val known = r.kind != Md.Kind.WikiLink || Hub.vault?.resolve(r.target) != null
@@ -121,23 +142,61 @@ fun linkHandler(onTag: (String) -> Unit): (Md.Run) -> Unit {
             Md.Kind.WikiLink -> Hub.follow(r.target)
             Md.Kind.Url -> if (r.target.contains("://") || r.target.startsWith("mailto:")) runCatching { uri.openUri(r.target) } else Hub.follow(r.target)
             Md.Kind.Tag -> onTag("#" + r.target)
+            Md.Kind.Image -> if ("://" in r.target) runCatching { uri.openUri(r.target) } else openPicture(r.target)
             else -> Unit
         }
     }
 }
 
+/** A block of the reading view being edited in place: its source lines [first, first + count). */
+private data class BlockEdit(val first: Int, val count: Int, val fresh: Boolean, val id: Long = System.nanoTime())
+
 @Composable
 fun ReadingView(path: String, text: String, jump: Int?, onJumped: () -> Unit, onTag: (String) -> Unit, footer: @Composable () -> Unit) {
     val blocks = remember(text) { Md.parse(text) }
+    val ranges = remember(text, blocks) { Md.blockRanges(text, blocks) }
     val colors = mdColors()
     val onLink = linkHandler(onTag)
     val state = rememberLazyListState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Like Obsidian's Live Preview, a block at a time: a tap turns a block into its Markdown.
+    var edit by remember(path) { mutableStateOf<BlockEdit?>(null) }
+    var pictureAfter by remember { mutableStateOf<Int?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        val line = pictureAfter ?: return@rememberLauncherForActivityResult
+        pictureAfter = null
+        if (uris.isNotEmpty()) scope.launch { Hub.picturesFor(context, path, uris)?.let { Hub.insertAfter(path, line, it) } }
+    }
     LaunchedEffect(jump, blocks) {
         if (jump != null) {
             val i = blocks.indexOfLast { it.line <= jump }.coerceAtLeast(0)
             state.scrollToItem(i)
             onJumped()
         }
+    }
+    val lines = remember(text) { text.split('\n') }
+    fun editBlock(i: Int) { edit = BlockEdit(ranges[i].first, ranges[i].second - ranges[i].first, false) }
+    fun editNew() {
+        // After the last line; a trailing newline leaves an empty last line, which the new text goes before.
+        edit = BlockEdit(if (lines.last().isEmpty()) lines.size - 1 else lines.size, 0, true)
+    }
+    // The blocks around the one being edited, and the editor in its place.
+    val e = edit
+    val shown = remember(blocks, ranges, e) {
+        val out = ArrayList<Int>() // block index, or -1 for the editor
+        var placed = false
+        for (i in blocks.indices) {
+            val (first, last) = ranges[i]
+            if (e != null && !e.fresh && last > e.first && first < e.first + maxOf(e.count, 1)) {
+                if (!placed) { out.add(-1); placed = true }
+                continue
+            }
+            if (e != null && !e.fresh && !placed && first >= e.first) { out.add(-1); placed = true }
+            out.add(i)
+        }
+        if (e != null && !placed) out.add(-1)
+        out
     }
     val base = TextStyle(fontFamily = fontOf(Hub.readFont), fontSize = Hub.readSize.sp, lineHeight = (Hub.readSize * 1.5f).sp, color = colors.text)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -146,22 +205,107 @@ fun ReadingView(path: String, text: String, jump: Int?, onJumped: () -> Unit, on
             state = state,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp),
         ) {
-            // No title item: the note's name is already in the top bar. Items are now the blocks, so a jump lands on its block.
-            itemsIndexed(blocks) { _, b ->
-                BlockView(path, text, b, base, colors, onLink, depth = 0)
+            // No title item: the note's name is already in the top bar. Items are the blocks, so a jump lands on its block.
+            items(shown, key = { if (it < 0) "edit" else "b${blocks[it].line}" }) { i ->
+                if (i < 0 && e != null) {
+                    val source = remember(e.id) { lines.subList(e.first.coerceIn(0, lines.size), (e.first + e.count).coerceIn(e.first.coerceIn(0, lines.size), lines.size)).joinToString("\n") }
+                    BlockEditor(path, e, source, base, colors, onChange = { edit = it }, onDone = { edit = null })
+                } else if (i >= 0) {
+                    BlockView(path, text, blocks[i], base, colors, onLink, depth = 0,
+                        onEdit = { editBlock(i) }, onPicture = { pictureAfter = ranges[i].second; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                }
             }
-            if (blocks.isEmpty()) item { Text("This note is empty.", style = base.copy(color = colors.muted)) }
+            if (blocks.isEmpty() && e == null) item { Text("This note is empty.", style = base.copy(color = colors.muted)) }
+            // A tap below the last block starts a new paragraph.
+            item {
+                Box(Modifier.fillMaxWidth().height(72.dp).pointerInput(e) { detectTapGestures { if (edit?.fresh == true) edit = null else editNew() } })
+            }
             item { footer() }
         }
     }
 }
 
+/**
+ * The Markdown of one block, typed straight into the note, which saves as the editor does. The
+ * check closes it; the picture button adds pictures at the cursor.
+ */
 @Composable
-fun BlockView(path: String, text: String, b: Md.Block, base: TextStyle, colors: MdColors, onLink: (Md.Run) -> Unit, depth: Int) {
+private fun BlockEditor(path: String, edit: BlockEdit, source: String, base: TextStyle, colors: MdColors, onChange: (BlockEdit) -> Unit, onDone: () -> Unit) {
+    var value by remember(edit.id) { mutableStateOf(TextFieldValue(source, TextRange(source.length))) }
+    var current by remember(edit.id) { mutableStateOf(edit) }
+    val focus = remember { FocusRequester() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(edit.id) { focus.requestFocus() }
+    BackHandler { onDone() }
+    fun apply(v: TextFieldValue) {
+        val changed = v.text != value.text
+        value = v
+        if (!changed) return
+        val note = Hub.text(path) ?: return
+        var e = current
+        var t = note
+        if (e.fresh) {
+            if (v.text.isEmpty()) return // nothing written yet: the note stays as it was
+            // A new paragraph needs a blank line after the one before it.
+            val lines = note.split('\n')
+            if (e.first > 0 && e.first <= lines.size && lines[e.first - 1].isNotBlank()) {
+                t = Md.spliceLines(t, e.first, 0, "")
+                e = e.copy(first = e.first + 1)
+            }
+            e = e.copy(fresh = false)
+        }
+        t = Md.spliceLines(t, e.first, e.count, v.text)
+        current = e.copy(count = v.text.split('\n').size)
+        Hub.setText(path, t)
+        onChange(current)
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val embeds = Hub.picturesFor(context, path, uris) ?: return@launch
+            val start = minOf(value.selection.start, value.selection.end)
+            val end = maxOf(value.selection.start, value.selection.end)
+            apply(TextFieldValue(value.text.substring(0, start) + embeds + value.text.substring(end), TextRange(start + embeds.length)))
+        }
+    }
+    val style = TextStyle(fontFamily = fontOf(Hub.editFont), fontSize = Hub.editSize.sp, lineHeight = (Hub.editSize * 1.5f).sp, color = colors.text)
+    Surface(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column {
+            BasicTextField(
+                value, { apply(it) },
+                Modifier.fillMaxWidth().focusRequester(focus).padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                textStyle = style,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                visualTransformation = remember(colors) { Highlight(colors) },
+                decorationBox = { inner ->
+                    if (value.text.isEmpty()) Text("Write here…", style = style.copy(color = colors.muted))
+                    inner()
+                },
+            )
+            Row(Modifier.align(Alignment.End)) {
+                IconButton({ picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Sym(R.drawable.sym_image, "Insert picture") }
+                IconButton(onDone) { Sym(R.drawable.sym_check, "Done") }
+            }
+        }
+    }
+}
+
+/** Opens a picture the note embeds, by the name or path it is written with. */
+fun openPicture(target: String) {
+    val v = Hub.vault ?: return
+    val note = (Hub.tab?.place as? Place.Note)?.path ?: ""
+    Attach.resolve(v, note, target)?.let { Hub.openFile(it) }
+}
+
+@Composable
+fun BlockView(
+    path: String, text: String, b: Md.Block, base: TextStyle, colors: MdColors, onLink: (Md.Run) -> Unit, depth: Int,
+    onEdit: (() -> Unit)? = null, onPicture: (() -> Unit)? = null,
+) {
     var menu by remember { mutableStateOf(false) }
     val clip = LocalClipboardManager.current
     val lines = remember(text) { text.split('\n') }
-    val mod = Modifier.fillMaxWidth().padding(vertical = 4.dp).pointerInputLongPress { menu = true }
+    val mod = Modifier.fillMaxWidth().padding(vertical = 4.dp).pointerInputTaps(onEdit) { menu = true }
     Box {
         when (b.kind) {
             Md.BlockKind.Properties -> Surface(mod, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -180,7 +324,7 @@ fun BlockView(path: String, text: String, b: Md.Block, base: TextStyle, colors: 
                     style = base.copy(fontSize = (Hub.readSize * scale).sp, lineHeight = (Hub.readSize * scale * 1.3f).sp, fontWeight = FontWeight.Bold),
                 )
             }
-            Md.BlockKind.Paragraph -> Text(annotate(b.runs, colors, onLink), mod, style = base)
+            Md.BlockKind.Paragraph -> RunsView(path, b.runs, base, colors, onLink, mod)
             Md.BlockKind.ListItem -> Row(mod.padding(start = (b.level * 20).dp), verticalAlignment = Alignment.Top) {
                 if (b.task >= 0) {
                     // A box the size of the text, centred on the first line; the whole line height is the tap area.
@@ -209,10 +353,9 @@ fun BlockView(path: String, text: String, b: Md.Block, base: TextStyle, colors: 
                 val done = b.task == 1
                 // Task text sits a little lower, so it reads level with its box.
                 val drop = if (b.task >= 0) with(LocalDensity.current) { (Hub.readSize * 0.1f).sp.toDp() } else 0.dp
-                Text(
-                    annotate(b.runs, colors, onLink),
-                    Modifier.offset(y = drop),
-                    style = if (done) base.copy(color = colors.muted, textDecoration = TextDecoration.LineThrough) else base,
+                RunsView(
+                    path, b.runs, if (done) base.copy(color = colors.muted, textDecoration = TextDecoration.LineThrough) else base,
+                    colors, onLink, Modifier.offset(y = drop),
                 )
             }
             Md.BlockKind.Quote -> Row(mod.height(IntrinsicSize.Min)) {
@@ -252,7 +395,9 @@ fun BlockView(path: String, text: String, b: Md.Block, base: TextStyle, colors: 
             }
             Md.BlockKind.Rule -> HorizontalDivider(mod.padding(vertical = 8.dp))
             Md.BlockKind.Table -> TableView(b, base, colors, onLink, mod)
-            Md.BlockKind.Embed -> Box(mod) { b.runs.firstOrNull()?.let { EmbedView(it, base, colors, onLink, depth) } }
+            Md.BlockKind.Embed -> Column(mod, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (r in b.runs) if (r.kind == Md.Kind.Image) PictureView(path, r, base, colors, onLink) else EmbedView(r, base, colors, onLink, depth)
+            }
         }
         DropdownMenu(menu, { menu = false }) {
             val runsText = if (b.kind == Md.BlockKind.Code || b.kind == Md.BlockKind.Math) b.code else Md.plain(b.runs).ifEmpty { b.properties.joinToString("\n") { "${it.first}: ${it.second}" } }
@@ -262,12 +407,74 @@ fun BlockView(path: String, text: String, b: Md.Block, base: TextStyle, colors: 
                 menu = false
             }, leadingIcon = { Sym(R.drawable.sym_code) })
             DropdownMenuItem({ Text("Copy the whole note") }, { clip.setText(AnnotatedString(text)); menu = false }, leadingIcon = { Sym(R.drawable.sym_description) })
+            if (onEdit != null) DropdownMenuItem({ Text("Edit") }, { menu = false; onEdit() }, leadingIcon = { Sym(R.drawable.sym_edit_note) })
+            if (onPicture != null) DropdownMenuItem({ Text("Insert picture below") }, { menu = false; onPicture() }, leadingIcon = { Sym(R.drawable.sym_image) })
         }
     }
 }
 
-private fun Modifier.pointerInputLongPress(onLong: () -> Unit) =
-    this.pointerInput(Unit) { detectTapGestures(onLongPress = { onLong() }) }
+private fun Modifier.pointerInputTaps(onTap: (() -> Unit)?, onLong: () -> Unit) =
+    this.pointerInput(onTap) { detectTapGestures(onTap = onTap?.let { tap -> { _: Offset -> tap() } }, onLongPress = { onLong() }) }
+
+/** Inline content: text with its links, and pictures on lines of their own between it. */
+@Composable
+private fun RunsView(path: String, runs: List<Md.Run>, style: TextStyle, colors: MdColors, onLink: (Md.Run) -> Unit, modifier: Modifier = Modifier) {
+    if (runs.none { it.kind == Md.Kind.Image }) {
+        Text(annotate(runs, colors, onLink), modifier, style = style)
+        return
+    }
+    // Text pieces and pictures in order: a picture breaks the text around it.
+    val pieces = remember(runs) {
+        val out = ArrayList<List<Md.Run>>()
+        var text = ArrayList<Md.Run>()
+        for (r in runs) {
+            if (r.kind == Md.Kind.Image) {
+                if (text.any { it.kind != Md.Kind.Text || it.text.isNotBlank() }) out.add(text)
+                text = ArrayList()
+                out.add(listOf(r))
+            } else text.add(r)
+        }
+        if (text.any { it.kind != Md.Kind.Text || it.text.isNotBlank() }) out.add(text)
+        out
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (piece in pieces) {
+            val only = piece.singleOrNull()
+            if (only?.kind == Md.Kind.Image) PictureView(path, only, style, colors, onLink)
+            else Text(annotate(piece, colors, onLink), style = style)
+        }
+    }
+}
+
+/**
+ * A picture the note embeds, at its own size or the one asked for ("|300", "|300x200"), never
+ * wider than the page. Pictures on the web are not fetched: their address is a link.
+ */
+@Composable
+private fun PictureView(note: String, run: Md.Run, base: TextStyle, colors: MdColors, onLink: (Md.Run) -> Unit) {
+    val v = Hub.vault ?: return
+    val path = remember(note, run.target, Hub.revision) { Attach.resolve(v, note, run.target) }
+    if (path == null) {
+        if ("://" in run.target) Text(annotate(listOf(run.copy(text = run.text.ifEmpty { run.target })), colors, onLink), style = base)
+        else Text("Missing picture: ${Attach.decode(run.target)}", style = base.copy(color = colors.muted))
+        return
+    }
+    val file = v.absolute(path)
+    val image by produceState<ImageBitmap?>(null, file, file.lastModified()) { value = withContext(Dispatchers.IO) { decode(file) } }
+    val bitmap = image
+    if (bitmap == null) {
+        Text(run.text.ifEmpty { path.substringAfterLast('/') }, style = base.copy(color = colors.muted))
+        return
+    }
+    // Like Obsidian, a pixel of the picture is a pixel of the page (a dp here), unless a size is asked for.
+    val width = (if (run.width > 0) run.width else bitmap.width).dp
+    val shape = if (run.width > 0 && run.height > 0) run.width.toFloat() / run.height else bitmap.width.toFloat() / bitmap.height
+    Image(
+        bitmap, run.text.ifEmpty { null },
+        Modifier.widthIn(max = width).fillMaxWidth().aspectRatio(shape).clip(RoundedCornerShape(12.dp)).clickable { Hub.openFile(path) },
+        contentScale = ContentScale.Fit,
+    )
+}
 
 @Composable
 private fun TableView(b: Md.Block, base: TextStyle, colors: MdColors, onLink: (Md.Run) -> Unit, modifier: Modifier) {

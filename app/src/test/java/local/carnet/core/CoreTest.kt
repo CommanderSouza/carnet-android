@@ -239,3 +239,82 @@ class TableTest {
 }
 
 private fun File.walk() = walkTopDown()
+
+/** Ported from the desktop's tests/attachments.cpp and its picture tests in tests/markdown.cpp. */
+class AttachTest {
+    private fun vault(): Vault = Vault(Files.createTempDirectory("carnet-attach").toFile()).also {
+        it.write("Daily/Today.md", "x")
+        it.scan()
+    }
+
+    @Test fun settingsAndFolders() {
+        val v = vault()
+        assertEquals(Attach.Settings(), Attach.readSettings(v), "Obsidian defaults")
+        v.write(".obsidian/app.json", """{"attachmentFolderPath":"./assets","useMarkdownLinks":true,"newLinkFormat":"relative"}""")
+        assertEquals(Attach.Settings("./assets", true, "relative"), Attach.readSettings(v))
+        assertEquals("", Attach.folderFor(Attach.Settings("/"), "Daily/Today.md"), "vault folder")
+        assertEquals("Daily", Attach.folderFor(Attach.Settings("./"), "Daily/Today.md"), "same folder as the note")
+        assertEquals("", Attach.folderFor(Attach.Settings("./"), "Top.md"))
+        assertEquals("Daily/assets", Attach.folderFor(Attach.Settings("./assets"), "Daily/Today.md"), "subfolder beside the note")
+        assertEquals("Attachments", Attach.folderFor(Attach.Settings("Attachments"), "Daily/Today.md"))
+        assertEquals("", Attach.folderFor(Attach.Settings("../outside"), "Today.md"), "never outside the vault")
+    }
+
+    @Test fun namesBytesAndSizes() {
+        assertTrue(Attach.isImage("a/B.PNG") && Attach.isImage("x.webp") && !Attach.isImage("x.md") && !Attach.isImage("png"))
+        assertEquals("png", Attach.sniff(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1)))
+        assertEquals("jpg", Attach.sniff(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())))
+        assertEquals("webp", Attach.sniff("RIFF\u0010\u0000\u0000\u0000WEBPVP8 ".toByteArray()))
+        assertEquals("svg", Attach.sniff("  <svg xmlns='x'/>".toByteArray()))
+        assertEquals("", Attach.sniff("hello".toByteArray()))
+        assertEquals("Pasted image 20261221093015.png", Attach.pastedName("png", java.time.LocalDateTime.of(2026, 12, 21, 9, 30, 15)))
+        assertEquals(Attach.Size(300, 200), Attach.parseSize("300x200"))
+        assertEquals(Attach.Size(40), Attach.parseSize("40"))
+        assertNull(Attach.parseSize("a cat")); assertNull(Attach.parseSize("0")); assertNull(Attach.parseSize("12x"))
+        assertEquals("a%20b%281%29%23.png", Attach.encode("a b(1)#.png"))
+        assertEquals("a b(1).png", Attach.decode("a%20b%281%29.png"))
+        assertEquals("ação.png", Attach.decode(Attach.encode("ação.png")))
+    }
+
+    @Test fun storeEmbedAndResolve() {
+        val v = vault()
+        val s = Attach.Settings("./assets", true, "relative")
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+        val first = Attach.store(v, s, "Daily/Today.md", "Pasted image 1.png", png)
+        val second = Attach.store(v, s, "Daily/Today.md", "Pasted image 1.png", png)
+        assertEquals("Daily/assets/Pasted image 1.png", first)
+        assertEquals("Daily/assets/Pasted image 1 1.png", second, "free names")
+        assertEquals("![](assets/Pasted%20image%201.png)", Attach.embed(v, s, "Daily/Today.md", first), "relative markdown link")
+        assertEquals("![[Pasted image 1.png]]", Attach.embed(v, Attach.Settings(), "Daily/Today.md", first), "shortest wikilink")
+        assertEquals("![[Daily/assets/Pasted image 1.png]]", Attach.embed(v, Attach.Settings(linkFormat = "absolute"), "Daily/Today.md", first))
+        v.write("Other/Pasted image 1.png", "x"); v.scan()
+        assertEquals("![[Daily/assets/Pasted image 1.png]]", Attach.embed(v, Attach.Settings(), "Daily/Today.md", first), "a shared name needs the path")
+        assertEquals("a-b-.png", Attach.store(v, Attach.Settings(), "Top.md", "a:b?.png", png), "unsafe characters replaced")
+        assertEquals(first, Attach.resolve(v, "Daily/Today.md", "assets/Pasted%20image%201.png"), "relative to the note")
+        assertEquals(first, Attach.resolve(v, "Daily/Today.md", "<Daily/assets/Pasted image 1.png>"), "from the vault top")
+        assertEquals(second, Attach.resolve(v, "Top.md", "Pasted image 1 1.png"), "by name anywhere")
+        assertNull(Attach.resolve(v, "Daily/Today.md", "../../etc/passwd"), "never outside the vault")
+        assertNull(Attach.resolve(v, "Top.md", "https://example.com/a.png"), "web pictures are not fetched")
+    }
+
+    @Test fun pictureMarkdown() {
+        val b = Md.parse("![[Pasted image 1.png|300]]\n\n![A cat|200x100](img/a%20cat.jpg)\n\ntext ![](b.png) more\n![[Other Note]]\n")
+        assertEquals(4, b.size)
+        assertTrue(b[0].kind == Md.BlockKind.Embed && b[0].runs.single().kind == Md.Kind.Image)
+        assertEquals(Md.Run(Md.Kind.Image, "Pasted image 1.png", "Pasted image 1.png", embed = true, width = 300), b[0].runs[0])
+        assertEquals(Md.Run(Md.Kind.Image, "A cat", "img/a%20cat.jpg", embed = true, width = 200, height = 100), b[1].runs[0])
+        assertTrue(b[2].kind == Md.BlockKind.Paragraph && b[2].runs[1].kind == Md.Kind.Image && b[2].runs[1].target == "b.png")
+        assertTrue(b[3].kind == Md.BlockKind.Embed && b[3].runs[0].kind == Md.Kind.WikiLink, "note embed stays a link")
+        assertEquals("a view", Md.parseInline("![[x.png|a view]]")[0].text)
+        assertEquals(Md.Kind.Url, Md.parseInline("[link](y.md)")[0].kind)
+    }
+
+    @Test fun blockEditing() {
+        val text = "# H\n\nOne\ntwo\n\n- a\n- b\n"
+        val blocks = Md.parse(text)
+        val ranges = Md.blockRanges(text, blocks)
+        assertEquals(listOf(0 to 1, 2 to 4, 5 to 6, 6 to 7), ranges)
+        assertEquals("# H\n\nOne edited\n\n- a\n- b\n", Md.spliceLines(text, 2, 2, "One edited"))
+        assertEquals("# H\n\nOne\ntwo\n\n- a\n- b\n\nNew\n", Md.spliceLines(text, 7, 0, "\nNew"))
+    }
+}

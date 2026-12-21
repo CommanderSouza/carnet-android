@@ -2,7 +2,9 @@ package local.carnet.android
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Environment
+import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -18,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import local.carnet.core.Attach
 import local.carnet.core.Json
 import local.carnet.core.Md
 import local.carnet.core.Table
@@ -430,6 +433,64 @@ object Hub {
             error = "Could not add the note: ${e.message}"
             false
         }
+    }
+
+    // ---- Pictures, kept like Obsidian's attachments ----
+
+    /**
+     * Copies picked or shared pictures into [vault]'s attachment folder for [note] and returns
+     * their embeds, one per line, in the vault's own Obsidian link style. Files that are no
+     * picture are left out. Runs off the main thread.
+     */
+    fun attachPictures(context: Context, vault: Vault, note: String, uris: List<Uri>): List<String> {
+        val settings = Attach.readSettings(vault)
+        val out = ArrayList<String>()
+        for (uri in uris) {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                    // A picture over 100 MB is refused by Attach.store; read no more than that.
+                    input.readNBytes(100 * 1024 * 1024 + 1)
+                } ?: continue
+                val kind = Attach.sniff(bytes)
+                if (kind.isEmpty()) continue
+                var name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                } ?: Attach.pastedName(kind)
+                if (!Attach.isImage(name)) name = "$name.$kind"
+                val stored = Attach.store(vault, settings, note, name, bytes)
+                out.add(Attach.embed(vault, settings, note, stored))
+            } catch (e: Exception) {
+                error = "Could not add the picture: ${e.message}"
+            }
+        }
+        return out
+    }
+
+    /** Pictures for the open vault's [note]; the vault is looked at again afterwards. */
+    suspend fun picturesFor(context: Context, note: String, uris: List<Uri>): String? {
+        val v = vault ?: return null
+        val embeds = withContext(Dispatchers.IO) { attachPictures(context, v, note, uris) }
+        rescan()
+        return embeds.joinToString("\n").ifEmpty { null }
+    }
+
+    /** Shared pictures go to Quick Notes, a line each, like shared text. */
+    fun capturePictures(context: Context, uris: List<Uri>): Boolean {
+        val v = vault ?: lastVault?.let { Vault(File(it)).also { w -> w.scan() } } ?: return false
+        val embeds = attachPictures(context, v, "Quick Notes.md", uris)
+        if (embeds.isEmpty()) return false
+        for (embed in embeds) capture(embed)
+        return true
+    }
+
+    /** Puts [embeds] in [path] as a paragraph of their own after the lines before [line]. */
+    fun insertAfter(path: String, line: Int, embeds: String) {
+        val t = text(path) ?: return
+        val lines = t.split('\n')
+        val at = line.coerceIn(0, if (lines.last().isEmpty()) lines.size - 1 else lines.size)
+        val before = if (at > 0 && lines[at - 1].isNotBlank()) "\n" else ""
+        val after = if (at < lines.size && lines[at].isNotBlank()) "\n" else ""
+        setText(path, Md.spliceLines(t, at, 0, before + embeds + after))
     }
 
     // ---- Per-vault preferences (cards, graph, folders) ----

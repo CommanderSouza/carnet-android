@@ -12,10 +12,17 @@ object Md {
     const val HIGHLIGHT = 16
     const val MATH = 32
 
-    enum class Kind { Text, WikiLink, Url, Tag }
+    enum class Kind { Text, WikiLink, Url, Tag, Image }
 
-    /** A piece of a rendered line: text, or a link the reader can tap. */
-    data class Run(val kind: Kind, val text: String, val target: String = "", val style: Int = 0, val embed: Boolean = false)
+    /**
+     * A piece of a rendered line: text, a link the reader can tap, or a picture. For a picture,
+     * [text] is its alt text, [target] the file as written ("a.png", "img/a%20b.png") and
+     * [width]/[height] the size asked for with "|300" or "|300x200" (0: its own).
+     */
+    data class Run(
+        val kind: Kind, val text: String, val target: String = "", val style: Int = 0, val embed: Boolean = false,
+        val width: Int = 0, val height: Int = 0,
+    )
 
     enum class BlockKind { Heading, Paragraph, ListItem, Quote, Callout, Code, Rule, Table, Properties, Embed, Math }
 
@@ -96,8 +103,31 @@ object Md {
                         if (hash >= 0) label = label.substring(0, hash) + (if (hash > 0) " › " else "") + label.substring(hash + 1)
                     }
                     flush()
-                    runs.add(Run(Kind.WikiLink, label, target, embed = embed))
+                    if (embed && Attach.isImage(target)) {
+                        // ![[photo.png]], ![[photo.png|300]] or ![[photo.png|300x200]]: the picture itself.
+                        val size = if (bar < 0) null else Attach.parseSize(inside.substring(bar + 1))
+                        val alt = if (bar < 0 || size != null) target else inside.substring(bar + 1)
+                        runs.add(Run(Kind.Image, alt, target, embed = true, width = size?.width ?: 0, height = size?.height ?: 0))
+                    } else {
+                        runs.add(Run(Kind.WikiLink, label, target, embed = embed))
+                    }
                     i += end + 2
+                    continue
+                }
+            }
+            if (rest.startsWith("![")) {
+                // ![alt](path), ![alt|300](path) or ![300](path): a Markdown image, like Obsidian's.
+                val close = rest.indexOf("](")
+                val end = if (close < 0) -1 else rest.indexOf(')', close + 2)
+                if (end >= 0 && '\n' !in rest.substring(0, end)) {
+                    var alt = rest.substring(2, close)
+                    val bar = alt.lastIndexOf('|')
+                    val size = Attach.parseSize(if (bar < 0) alt else alt.substring(bar + 1))
+                    if (size != null) alt = if (bar < 0) "" else alt.substring(0, bar)
+                    flush()
+                    runs.add(Run(Kind.Image, alt, rest.substring(close + 2, end).trim(), embed = true,
+                        width = size?.width ?: 0, height = size?.height ?: 0))
+                    i += end + 1
                     continue
                 }
             }
@@ -257,11 +287,15 @@ object Md {
             if ((t == "---" || t == "***" || t == "___") && paragraph.isEmpty()) {
                 blocks.add(Block(BlockKind.Rule, line = n)); index++; continue
             }
-            if (t.startsWith("![[") && t.endsWith("]]")) {
-                endParagraph(n - 1)
-                blocks.add(Block(BlockKind.Embed, line = n, runs = parseInline(t)))
-                index++
-                continue
+            if (t.startsWith("![") && (t.endsWith("]]") || t.endsWith(")"))) {
+                // A line of nothing but embeds and pictures stands as its own block.
+                val runs = parseInline(t)
+                if (runs.all { it.kind == Kind.Image || it.kind == Kind.WikiLink || (it.kind == Kind.Text && it.text.isBlank()) }) {
+                    endParagraph(n - 1)
+                    blocks.add(Block(BlockKind.Embed, line = n, runs = runs.filter { it.kind != Kind.Text }))
+                    index++
+                    continue
+                }
             }
             if (t.startsWith(">")) {
                 endParagraph(n - 1)
@@ -465,4 +499,28 @@ object Md {
 
     /** Plain text of runs, for copying and excerpts. */
     fun plain(runs: List<Run>): String = runs.joinToString("") { it.text }
+
+    /** [text] with its lines [first, first + count) replaced by [replacement] (0-based lines). */
+    fun spliceLines(text: String, first: Int, count: Int, replacement: String): String {
+        val lines = text.split('\n').toMutableList()
+        val from = first.coerceIn(0, lines.size)
+        val to = (from + count).coerceIn(from, lines.size)
+        lines.subList(from, to).clear()
+        lines.addAll(from, replacement.split('\n'))
+        return lines.joinToString("\n")
+    }
+
+    /**
+     * Each block's source lines [first, last): from its first line to the line before the next
+     * block, less the blank lines between them.
+     */
+    fun blockRanges(text: String, blocks: List<Block>): List<Pair<Int, Int>> {
+        val lines = text.split('\n')
+        return blocks.indices.map { i ->
+            val first = blocks[i].line.coerceAtLeast(0)
+            var last = if (i + 1 < blocks.size) blocks[i + 1].line else lines.size
+            while (last > first + 1 && (last - 1 >= lines.size || lines[last - 1].isBlank())) last--
+            first to last.coerceAtMost(lines.size)
+        }
+    }
 }

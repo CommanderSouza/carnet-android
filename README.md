@@ -14,6 +14,12 @@ The vault stays exactly as Obsidian keeps it, so Obsidian, desktop Carnet and th
 - Notes are `.md` files saved as typed, frontmatter included. Nothing is converted.
 - `[[Wikilinks]]`, `[[Note|alias]]`, `[[Note#Heading]]` and `![[embeds]]` resolve like Obsidian's
   (exact path first, then by note name). Following a link to a missing note creates it.
+- Pictures are attachments, as in Obsidian: a picked or shared picture is saved in the vault's
+  attachment folder and embedded in the note, following the vault's own Obsidian settings in
+  `.obsidian/app.json` (Default location for new attachments, Use `[[Wikilinks]]`, New link
+  format), the same way desktop Carnet does. `![[photo.png]]`, `![](photo%20one.png)` and
+  Obsidian's sizes (`|300`, `|300x200`) all show in the reading view. Pictures on the web are not
+  fetched; their address shows as a link.
 - Bookmarks are read from and written to `.obsidian/bookmarks.json`, groups and unknown fields kept.
 - Deleted notes go to the vault's `.trash` folder.
 - Carnet's own state (tabs, cards, graph, settings) lives in the app, never inside the vault.
@@ -24,10 +30,15 @@ The desktop's features, laid out for a phone:
 
 - **Notes**: an editor that colours the Markdown, with a formatting bar above the keyboard
   (links to notes, tasks, lists, headings, bold, italic, strikethrough, highlight, code, quote;
-  Insert: external link, footnote, table, callout, rule, code and math blocks, comment) and undo.
-  A **Reading** view renders headings, lists, tappable tasks, callouts, quotes, tables, code,
-  properties, embedded pictures and notes, and links; long press a block to copy it, its Markdown
-  or the whole note. Notes save by themselves shortly after typing stops.
+  Insert: picture, external link, footnote, table, callout, rule, code and math blocks, comment)
+  and undo. A **Reading** view renders headings, lists, tappable tasks, callouts, quotes, tables,
+  code, properties, pictures, embedded notes and links; long press a block to copy it, its
+  Markdown or the whole note, or to add a picture below it. Tap a picture to open it.
+  Notes save by themselves shortly after typing stops.
+- **The reading view is editable**, like Obsidian's Live Preview a block at a time: tap a
+  paragraph, heading, list item or table and it turns into its Markdown, where you type while the
+  rest of the note stays rendered; the check button (or Back) shows it rendered again, and the
+  picture button adds pictures at the cursor. Tap below the last block to start a new paragraph.
 - **Tables**: `.tsv` and `.csv` files open in Carnet too. Reading view shows them as a table
   whose header row stays at the top; a wide table scrolls sideways, and a long press copies a
   row. The edit view shows the plain text, and the status line counts rows and columns. Tables
@@ -45,7 +56,8 @@ The desktop's features, laid out for a phone:
 - **Quick switcher**, **command palette**, **missing links** (like `carnet check-links`) and
   **Settings** (fonts and sizes for editing and reading, readable line length).
 - **Quick Notes**: share text to Carnet, or use the "Quick note" shortcut on its icon, to add
-  `- [YYYY-MM-DD HH:MM] TEXT` to `Quick Notes.md`, like the desktop's `carnet capture`.
+  `- [YYYY-MM-DD HH:MM] TEXT` to `Quick Notes.md`, like the desktop's `carnet capture`. Shared
+  pictures go there too, one line each, saved in the vault's attachment folder.
 - Changes from Navette or other apps show up within two seconds. If a note changed elsewhere
   while you typed, your version is saved and the other one is kept beside it.
 

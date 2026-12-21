@@ -1,5 +1,11 @@
 package local.carnet.android
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -49,7 +55,7 @@ import androidx.compose.ui.unit.sp
 import local.carnet.core.Md
 
 /** Colours the Markdown as it is typed; nothing changes length, so the caret stays put. */
-private class Highlight(val colors: MdColors) : VisualTransformation {
+internal class Highlight(val colors: MdColors) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val b = AnnotatedString.Builder(text.text)
         for (s in Md.highlight(text.text)) {
@@ -140,6 +146,15 @@ fun FormatBar(doc: Doc, onPickLink: () -> Unit) {
     fun apply(f: (TextFieldValue) -> TextFieldValue) { history.mark(doc.value); Hub.edit(doc, f(doc.value)) }
     var headings by remember { mutableStateOf(false) }
     var inserts by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Pictures are copied into the vault's attachment folder and embedded at the cursor, like Obsidian's.
+    val pictures = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val embeds = Hub.picturesFor(context, doc.path, uris) ?: return@launch
+            apply { Format.insert(it, embeds) }
+        }
+    }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
         Column {
             HorizontalDivider()
@@ -168,6 +183,10 @@ fun FormatBar(doc: Doc, onPickLink: () -> Unit) {
                     DropdownMenu(inserts, { inserts = false }) {
                         fun item(label: String, icon: Int, f: (TextFieldValue) -> TextFieldValue) =
                             @Composable { DropdownMenuItem({ Text(label) }, { apply(f); inserts = false }, leadingIcon = { Sym(icon) }) }
+                        DropdownMenuItem({ Text("Picture") }, {
+                            inserts = false
+                            pictures.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }, leadingIcon = { Sym(R.drawable.sym_image) })
                         item("External link", R.drawable.sym_open_in_new) { v ->
                             val sel = Format.selectedText(v)
                             Format.insert(v, "[$sel]()", sel.length + 3)

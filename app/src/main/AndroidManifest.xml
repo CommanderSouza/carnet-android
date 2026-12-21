@@ -25,6 +25,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- Shared pictures go to Quick Notes too, saved in the vault's attachment folder. -->
+            <intent-filter android:label="Quick note">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
 
         <!-- Attachments (pictures, PDFs) open in other apps through content URIs. -->
