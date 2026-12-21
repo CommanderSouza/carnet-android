@@ -120,7 +120,7 @@ fun annotate(runs: List<Md.Run>, colors: MdColors, onLink: (Md.Run) -> Unit): An
         when (r.kind) {
             Md.Kind.Text -> withStyle(base) { append(r.text) }
             // Where a picture cannot stand on its own (a heading, a table cell), its name opens it.
-            Md.Kind.Image -> withLink(LinkAnnotation.Clickable("Image" + r.target, TextLinkStyles(base.merge(SpanStyle(color = colors.link))))) { onLink(r) }) {
+            Md.Kind.Image -> withLink(LinkAnnotation.Clickable("Image" + r.target, TextLinkStyles(base.merge(SpanStyle(color = colors.link)))) { onLink(r) }) {
                 append(r.text.ifEmpty { Attach.decode(r.target).substringAfterLast('/') })
             }
             else -> {
