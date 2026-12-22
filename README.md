@@ -73,6 +73,9 @@ The desktop's features, laid out for a phone:
 1. Sync the vault to the phone with Navette (by default Carnet opens `Cloud/Notes`).
 2. Open Carnet and allow **All files access**, so it can read and write the notes.
 
+With [Escale](https://git.disroot.org/souzaricardo/escale) as the launcher, notes also show up in its search and
+recent-notes widget. Only Escale can ask for them: Carnet checks its signing certificate.
+
 ## Build
 
 ```

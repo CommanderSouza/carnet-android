@@ -27,6 +27,7 @@ import local.carnet.core.Table
 import local.carnet.core.Vault
 import local.carnet.core.noteName
 import local.carnet.core.parentOf
+import local.escale.integration.EscaleProvider
 import java.io.File
 
 /** Where a tab is: a note, the graph or Cards View. */
@@ -72,6 +73,7 @@ class Doc(var path: String, text: String) {
 
 /** The app's state: the vault, its notes, the tabs and the settings. Carnet's own state lives in the app's preferences, never in the vault. */
 object Hub {
+    private lateinit var app: Context
     private lateinit var prefs: SharedPreferences
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -109,6 +111,7 @@ object Hub {
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return
+        app = context.applicationContext
         prefs = context.getSharedPreferences("carnet", Context.MODE_PRIVATE)
         reading = prefs.getBoolean("noteReading", false)
         editFont = prefs.getString("editFont", "Sans")!!
@@ -198,6 +201,7 @@ object Hub {
             fingerprint = print
             texts = read
             bookmarks = marks
+            EscaleProvider.changed(app)
             for (doc in docs.values.toList()) {
                 val disk = read[doc.path] ?: continue
                 if (disk != doc.saved && !doc.dirty) {
@@ -255,6 +259,7 @@ object Hub {
             v.write(doc.path, text)
             doc.saved = text
             texts = texts + (doc.path to text)
+            EscaleProvider.changed(app)
             // Our own write is not a change from elsewhere.
             scope.launch { fingerprint = withContext(Dispatchers.IO) { v.fingerprint() } }
         } catch (e: Exception) {
@@ -292,6 +297,16 @@ object Hub {
     }
 
     fun openNote(path: String, newTab: Boolean = false) = open(Place.Note(path), newTab)
+
+    /** A note Escale asked for, opened once the vault has been read; anything not in the vault is ignored. */
+    var asked by mutableStateOf<String?>(null)
+
+    fun openAsked() {
+        val path = asked ?: return
+        if (vault == null || revision == 0) return
+        asked = null
+        if (path in texts) openNote(path)
+    }
 
     /** Graph and Cards View open in a tab of their own. */
     fun openView(p: Place) {
@@ -427,7 +442,7 @@ object Hub {
         val v = vault ?: lastVault?.let { Vault(File(it)) } ?: return false
         return try {
             val p = v.capture(text)
-            if (v === vault) { docs[p]?.let { d -> v.read(p).let { d.saved = it; d.value = d.value.copy(text = it) } }; rescan() }
+            if (v === vault) { docs[p]?.let { d -> v.read(p).let { d.saved = it; d.value = d.value.copy(text = it) } }; rescan() } else EscaleProvider.changed(app)
             true
         } catch (e: Exception) {
             error = "Could not add the note: ${e.message}"

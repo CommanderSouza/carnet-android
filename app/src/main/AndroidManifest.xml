@@ -58,5 +58,11 @@
                 <action android:name="local.escale.THEME_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- Notes in search and the recent notes widget in Escale, which it checks is really asking. -->
+        <provider
+            android:name="local.carnet.android.ShareWithEscale"
+            android:authorities="${applicationId}.escale"
+            android:exported="true" />
     </application>
 </manifest>

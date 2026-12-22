@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
         if (handleShare(intent)) return
         publishShortcut()
         pendingCapture.value = intent?.action == ACTION_CAPTURE
+        if (savedInstanceState == null) openAsked(intent)
         Hub.openFileHandler = { f -> openFile(f) }
         setContent { EscaleTheme { Root(pendingCapture) { finish() } } }
     }
@@ -100,6 +101,11 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (handleShare(intent)) return
         if (intent.action == ACTION_CAPTURE) pendingCapture.value = true
+        openAsked(intent)
+    }
+
+    private fun openAsked(intent: Intent?) {
+        if (intent?.action == ACTION_OPEN) Hub.asked = intent.getStringExtra("path")
     }
 
     override fun onStop() {
@@ -157,6 +163,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_CAPTURE = "local.carnet.action.CAPTURE"
+        /** Escale's: opens the note at `path`, relative to the vault. */
+        const val ACTION_OPEN = "local.carnet.action.OPEN"
     }
 }
 
@@ -168,6 +176,7 @@ private fun Root(pendingCapture: MutableState<Boolean>, finish: () -> Unit) {
         if (allFiles) Hub.start()
         onPauseOrDispose { Hub.flushAll() }
     }
+    LaunchedEffect(Hub.asked, Hub.revision) { Hub.openAsked() }
     when {
         !allFiles -> PermissionScreen()
         Hub.vault == null -> VaultScreen()
