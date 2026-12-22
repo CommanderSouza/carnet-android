@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -339,8 +338,8 @@ fun BlockView(
                     ) {
                         val c = MaterialTheme.colorScheme
                         Box(
-                            Modifier.size(box).clip(RoundedCornerShape(3.dp))
-                                .then(if (checked) Modifier.background(c.primary) else Modifier.border(1.5.dp, c.onSurfaceVariant, RoundedCornerShape(3.dp))),
+                            Modifier.size(box).clip(rounded(3.dp))
+                                .then(if (checked) Modifier.background(c.primary) else Modifier.border(1.5.dp, c.onSurfaceVariant, rounded(3.dp))),
                             Alignment.Center,
                         ) {
                             if (checked) Icon(painterResource(R.drawable.sym_check), null, Modifier.size(box), tint = c.onPrimary)
