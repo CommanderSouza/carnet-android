@@ -4,6 +4,12 @@
     <!-- The vault is a real folder (Cloud/Notes, synced by Navette), written atomically. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
+    <!-- Escale, the launcher whose palette and corners the app follows. -->
+    <queries>
+        <package android:name="local.escale.android" />
+        <package android:name="local.escale.android.debug" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -44,5 +50,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/files" />
         </provider>
+
+        <receiver
+            android:name="local.escale.theme.EscaleThemeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="local.escale.THEME_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

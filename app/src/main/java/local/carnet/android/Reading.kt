@@ -5,24 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
-import kotlinx.coroutines.launch
-import local.carnet.core.Attach
 import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.Icon
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +18,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,12 +30,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,37 +49,50 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import local.carnet.core.Attach
 import local.carnet.core.Md
 import local.carnet.core.noteName
-import java.io.File
+import local.escale.theme.rounded
 
 /** Colours for rendered Markdown, from the theme. */
 data class MdColors(val text: Color, val muted: Color, val link: Color, val tag: Color, val code: Color, val codeBg: Color, val highlight: Color)
@@ -269,7 +270,7 @@ private fun BlockEditor(path: String, edit: BlockEdit, source: String, base: Tex
         }
     }
     val style = TextStyle(fontFamily = fontOf(Hub.editFont), fontSize = Hub.editSize.sp, lineHeight = (Hub.editSize * 1.5f).sp, color = colors.text)
-    Surface(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = rounded(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column {
             BasicTextField(
                 value, { apply(it) },
@@ -308,7 +309,7 @@ fun BlockView(
     val mod = Modifier.fillMaxWidth().padding(vertical = 4.dp).pointerInputTaps(onEdit) { menu = true }
     Box {
         when (b.kind) {
-            Md.BlockKind.Properties -> Surface(mod, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Md.BlockKind.Properties -> Surface(mod, shape = rounded(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for ((k, v) in b.properties) Row {
                         Text(k, style = base.copy(color = colors.muted, fontSize = (Hub.readSize * 0.85f).sp), modifier = Modifier.width(110.dp))
@@ -371,14 +372,14 @@ fun BlockView(
                     "tip", "hint", "important", "success", "check", "done" -> c.tertiaryContainer to c.onTertiaryContainer
                     else -> c.primaryContainer to c.onPrimaryContainer
                 }
-                Surface(mod, shape = RoundedCornerShape(12.dp), color = bg, contentColor = fg) {
+                Surface(mod, shape = rounded(12.dp), color = bg, contentColor = fg) {
                     Column(Modifier.padding(12.dp)) {
                         Text(b.title, style = base.copy(color = fg, fontWeight = FontWeight.Bold))
                         if (b.runs.isNotEmpty()) Text(annotate(b.runs, colors.copy(text = fg), onLink), style = base.copy(color = fg))
                     }
                 }
             }
-            Md.BlockKind.Code, Md.BlockKind.Math -> Surface(mod, shape = RoundedCornerShape(12.dp), color = colors.codeBg) {
+            Md.BlockKind.Code, Md.BlockKind.Math -> Surface(mod, shape = rounded(12.dp), color = colors.codeBg) {
                 Column(Modifier.padding(12.dp)) {
                     if (b.title.isNotEmpty()) Text(b.title, style = MaterialTheme.typography.labelSmall, color = colors.muted)
                     Text(
@@ -471,7 +472,7 @@ private fun PictureView(note: String, run: Md.Run, base: TextStyle, colors: MdCo
     val shape = if (run.width > 0 && run.height > 0) run.width.toFloat() / run.height else bitmap.width.toFloat() / bitmap.height
     Image(
         bitmap, run.text.ifEmpty { null },
-        Modifier.widthIn(max = width).fillMaxWidth().aspectRatio(shape).clip(RoundedCornerShape(12.dp)).clickable { Hub.openFile(path) },
+        Modifier.widthIn(max = width).fillMaxWidth().aspectRatio(shape).clip(rounded(12.dp)).clickable { Hub.openFile(path) },
         contentScale = ContentScale.Fit,
     )
 }
@@ -481,7 +482,7 @@ private fun TableView(b: Md.Block, base: TextStyle, colors: MdColors, onLink: (M
     val small = base.copy(fontSize = (Hub.readSize * 0.9f).sp)
     val columns = b.rows.maxOf { it.size }
     Box(modifier.horizontalScroll(rememberScrollState())) {
-        Column(Modifier.border(1.dp, colors.muted.copy(alpha = 0.3f), RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))) {
+        Column(Modifier.border(1.dp, colors.muted.copy(alpha = 0.3f), rounded(8.dp)).clip(rounded(8.dp))) {
             b.rows.forEachIndexed { r, row ->
                 Row(Modifier.then(if (r == 0) Modifier.background(MaterialTheme.colorScheme.surfaceContainer) else Modifier)) {
                     for (c in 0 until columns) {
@@ -513,7 +514,7 @@ private fun EmbedView(run: Md.Run, base: TextStyle, colors: MdColors, onLink: (M
     if (ext in imageKinds && ext != "svg") {
         val file = v.absolute(path)
         val image by produceState<ImageBitmap?>(null, file) { value = withContext(Dispatchers.IO) { decode(file) } }
-        image?.let { Image(it, run.text, Modifier.fillMaxWidth().heightIn(max = 480.dp).clip(RoundedCornerShape(12.dp)).clickable { Hub.openFile(path) }, contentScale = ContentScale.Fit) }
+        image?.let { Image(it, run.text, Modifier.fillMaxWidth().heightIn(max = 480.dp).clip(rounded(12.dp)).clickable { Hub.openFile(path) }, contentScale = ContentScale.Fit) }
             ?: Text(run.text, style = base.copy(color = colors.muted))
         return
     }
@@ -522,7 +523,7 @@ private fun EmbedView(run: Md.Run, base: TextStyle, colors: MdColors, onLink: (M
         return
     }
     val inner = Hub.text(path) ?: ""
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(Modifier.fillMaxWidth(), shape = rounded(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(12.dp)) {
             Text(annotate(listOf(Md.Run(Md.Kind.WikiLink, noteName(path), path)), colors, onLink), style = base.copy(fontWeight = FontWeight.Bold))
             for (b in Md.parse(inner)) BlockView(path, inner, b, base, colors, onLink, depth + 1)

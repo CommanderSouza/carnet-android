@@ -16,8 +16,8 @@ android {
         applicationId = "local.carnet.android"
         minSdk = 34
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.2.1"
+        versionCode = 13
+        versionName = "0.3.0"
     }
     signingConfigs {
         if (releaseKey.exists() && releasePassword.exists()) {

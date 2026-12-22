@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
@@ -55,11 +54,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import local.carnet.core.Entry
 import local.carnet.core.Md
 import local.carnet.core.Notes
 import local.carnet.core.fold
-import kotlin.math.roundToInt
+import local.escale.theme.rounded
 
 /** Card colours, sizes and order, kept per vault in the app's preferences, never in the notes. */
 class CardPrefs(m: Map<String, Any?>) {
@@ -240,7 +240,7 @@ private fun ResizeHandle(modifier: Modifier, onStart: () -> Unit, onDrag: (Offse
         modifier.padding(4.dp).size(36.dp).pointerInput(Unit) {
             detectDragGestures(onDragStart = { total = Offset.Zero; onStart() }) { c, d -> c.consume(); total += d; onDrag(total) }
         },
-        shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+        shape = rounded(10.dp), color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
     ) { Box(contentAlignment = Alignment.Center) { Sym(R.drawable.sym_open_in_full, "Resize", Modifier.size(20.dp)) } }
 }
 
@@ -257,7 +257,7 @@ private fun Card(e: Entry, color: String?, fixed: Boolean, modifier: Modifier, o
     val (lines, more) = remember(text) { Notes.excerpt(text, if (fixed) 60 else 10) }
     val colors = mdColors()
     Surface(
-        modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(16.dp), color = bg, contentColor = fg,
+        modifier.fillMaxWidth().clickable(onClick = onClick), shape = rounded(16.dp), color = bg, contentColor = fg,
         border = if (color == null) BorderStroke(1.dp, c.outlineVariant) else null,
     ) {
         Column(Modifier.padding(14.dp).then(if (fixed) Modifier.clipToBounds() else Modifier)) {

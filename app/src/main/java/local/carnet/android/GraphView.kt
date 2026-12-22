@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -54,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.isActive
 import local.carnet.core.Cloud
 import local.carnet.core.Graph
+import local.escale.theme.rounded
 
 /** The graph's display options and view, kept per vault as on the desktop. */
 class GraphOptions(m: Map<String, Any?>) {
@@ -220,7 +220,7 @@ fun GraphView(onTag: (String) -> Unit) {
             FilledTonalIconButton({ display = true }) { Sym(R.drawable.sym_tune, "Display") }
         }
         if (o.grouped && graph.groups.size > 1) {
-            Surface(Modifier.align(Alignment.BottomStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = colors.surfaceContainer.copy(alpha = 0.9f)) {
+            Surface(Modifier.align(Alignment.BottomStart).padding(12.dp), shape = rounded(12.dp), color = colors.surfaceContainer.copy(alpha = 0.9f)) {
                 Column(Modifier.padding(10.dp)) {
                     graph.groups.forEachIndexed { g, name ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
