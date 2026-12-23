@@ -142,8 +142,8 @@ fun StorageFolderPicker(start: File, onDismiss: () -> Unit, onPick: (File) -> Un
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text, modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
-        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+        text, modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary,
     )
 }
 

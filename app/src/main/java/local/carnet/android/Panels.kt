@@ -20,7 +20,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -148,10 +147,8 @@ private fun NotesInView(folder: String, open: (String) -> Unit) {
         else Hub.text(e.path)?.lineSequence()?.firstOrNull { fold(it).contains(needle) }?.let { e to it.trim() }
     }.let { r -> if (byChange) r.sortedByDescending { it.first.modified } else r.sortedWith(compareBy(local.carnet.core.nameOrder) { it.first.name }) }
     Column {
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(filter, { filter = it }, Modifier.weight(1f), placeholder = { Text("Filter ${notes.size} notes") }, singleLine = true, leadingIcon = { Sym(R.drawable.sym_filter_list) })
-            Spacer(Modifier.width(8.dp))
-            FilterChip(byChange, { byChange = !byChange }, { Text(if (byChange) "Changed" else "Name") }, leadingIcon = { Sym(R.drawable.sym_swap_vert, null, Modifier.size(18.dp)) })
+        SearchField(filter, { filter = it }, "Filter ${notes.size} notes", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), R.drawable.sym_filter_list) {
+            ScopeChip(if (byChange) "Changed" else "Name", R.drawable.sym_swap_vert) { byChange = !byChange }
         }
         for ((e, line) in rows.take(300)) ItemRow(R.drawable.sym_description, e.name, line ?: parentOf(e.path).ifEmpty { null }) { open(e.path) }
     }
@@ -198,9 +195,9 @@ fun Chooser(placeholder: String, onDismiss: () -> Unit, content: @Composable (St
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.imePadding()) {
-                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onDismiss) { Sym(R.drawable.sym_arrow_back, "Close") }
-                    OutlinedTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus), placeholder = { Text(placeholder) }, singleLine = true)
+                    SearchField(query, { query = it }, placeholder, Modifier.weight(1f), focus = focus)
                 }
                 content(query)
             }

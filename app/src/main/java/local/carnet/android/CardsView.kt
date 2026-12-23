@@ -1,6 +1,5 @@
 package local.carnet.android
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -15,12 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -96,10 +93,8 @@ fun CardsView(onTag: (String) -> Unit, info: (String) -> Unit) {
     val (marked, rest) = notes.partition { it.path in Hub.bookmarks }
     val ordered = Notes.sortCards(rest, p.order, { it.path }, { it.modified })
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            AssistChip({ pickFolder = true }, { Text(p.folder.ifEmpty { v.name }, maxLines = 1) }, leadingIcon = { Sym(R.drawable.sym_folder, null, Modifier.size(18.dp)) })
-            Spacer(Modifier.width(8.dp))
-            OutlinedTextField(p.filter, { p.filter = it }, Modifier.weight(1f), placeholder = { Text("Filter") }, singleLine = true, leadingIcon = { Sym(R.drawable.sym_filter_list) })
+        SearchField(p.filter, { p.filter = it }, "Filter notes", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), R.drawable.sym_filter_list) {
+            ScopeChip(p.folder.substringAfterLast('/').ifEmpty { v.name }, R.drawable.sym_folder) { pickFolder = true }
         }
         if (resizing != null) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Drag the corner to resize", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -251,14 +246,13 @@ private fun Card(e: Entry, color: String?, fixed: Boolean, modifier: Modifier, o
         "primary" -> c.primaryContainer to c.onPrimaryContainer
         "secondary" -> c.secondaryContainer to c.onSecondaryContainer
         "tertiary" -> c.tertiaryContainer to c.onTertiaryContainer
-        else -> c.surfaceContainerLow to c.onSurface
+        else -> c.surfaceBright to c.onSurface
     }
     val text = Hub.text(e.path) ?: ""
     val (lines, more) = remember(text) { Notes.excerpt(text, if (fixed) 60 else 10) }
     val colors = mdColors()
     Surface(
-        modifier.fillMaxWidth().clickable(onClick = onClick), shape = rounded(16.dp), color = bg, contentColor = fg,
-        border = if (color == null) BorderStroke(1.dp, c.outlineVariant) else null,
+        modifier.fillMaxWidth().clickable(onClick = onClick), shape = MaterialTheme.shapes.medium, color = bg, contentColor = fg,
     ) {
         Column(Modifier.padding(14.dp).then(if (fixed) Modifier.clipToBounds() else Modifier)) {
             Text(e.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)

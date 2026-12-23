@@ -20,10 +20,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,14 +67,10 @@ object Side {
 }
 
 @Composable
-fun Sidebar(close: () -> Unit, ask: (Ask) -> Unit, onJump: (String, Int) -> Unit, settings: () -> Unit) {
+fun Sidebar(close: () -> Unit, ask: (Ask) -> Unit, onJump: (String, Int) -> Unit) {
     val v = Hub.vault ?: return
     Column(Modifier.fillMaxHeight().width(330.dp)) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            SideTab.entries.forEachIndexed { i, t ->
-                SegmentedButton(Side.tab == t, { Side.tab = t }, SegmentedButtonDefaults.itemShape(i, SideTab.entries.size), icon = { Sym(t.icon, null, Modifier.size(18.dp)) }) { Text(t.label, maxLines = 1) }
-            }
-        }
+        Choices(SideTab.entries.map { Choice(it.label, it.icon) }, Side.tab.ordinal, Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) { Side.tab = SideTab.entries[it] }
         Spacer(Modifier.size(8.dp))
         Box(Modifier.weight(1f)) {
             when (Side.tab) {
@@ -93,8 +85,6 @@ fun Sidebar(close: () -> Unit, ask: (Ask) -> Unit, onJump: (String, Int) -> Unit
             IconButton({ Hub.newNote(); close() }) { Sym(R.drawable.sym_note_add, "New note") }
             IconButton({ Hub.newFolder()?.let { ask(Ask.Rename(it)) } }) { Sym(R.drawable.sym_create_new_folder, "New folder") }
             IconButton({ Side.setExpanded(emptySet()) }) { Sym(R.drawable.sym_unfold_less, "Collapse all") }
-            Spacer(Modifier.weight(1f))
-            IconButton({ close(); settings() }) { Sym(R.drawable.sym_settings, "Settings") }
         }
         VaultSwitcher(ask)
     }
@@ -179,11 +169,7 @@ private fun SearchPane(close: () -> Unit, onJump: (String, Int) -> Unit) {
     val v = Hub.vault ?: return
     Hub.revision
     Column {
-        OutlinedTextField(
-            Side.query, { Side.query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            placeholder = { Text("Search all notes") }, singleLine = true, leadingIcon = { Sym(R.drawable.sym_search) },
-            trailingIcon = { if (Side.query.isNotEmpty()) IconButton({ Side.query = "" }) { Sym(R.drawable.sym_close, "Clear") } },
-        )
+        SearchField(Side.query, { Side.query = it }, "Search all notes", Modifier.padding(horizontal = 12.dp))
         val hits = remember(Side.query, Hub.revision, Hub.texts) { if (Side.query.isBlank()) emptyList() else v.search(Side.query.trim(), 300, Hub.corpus()) }
         val groups = hits.groupBy { it.path }
         val needle = fold(Side.query.trim())

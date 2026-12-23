@@ -17,6 +17,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,7 +43,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -52,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -214,7 +219,7 @@ private fun PermissionScreen() {
     ) {
         Button({
             context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")))
-        }) { Text("Allow") }
+        }, Modifier.height(48.dp), shape = MaterialTheme.shapes.medium) { Text("Allow") }
     }
 }
 
@@ -223,11 +228,15 @@ private fun VaultScreen() {
     var path by rememberSaveable { mutableStateOf(Hub.lastVault ?: Hub.defaultVault.path) }
     var browse by remember { mutableStateOf(false) }
     Setup("Choose the vault", "The folder of notes, as Navette syncs it. ${Hub.defaultVault.path} is where Navette puts Cloud/Notes.") {
-        OutlinedTextField(path, { path = it }, Modifier.fillMaxWidth(), label = { Text("Folder") }, singleLine = true)
+        OutlinedTextField(
+            path, { path = it }, Modifier.fillMaxWidth(), label = { Text("Folder") }, singleLine = true,
+            trailingIcon = { IconButton({ browse = true }) { Sym(R.drawable.sym_folder_open, "Browse") } },
+        )
         Spacer(Modifier.height(16.dp))
-        Button({ File(path.trim()).let { if (it.isDirectory) Hub.openVault(it) else Hub.error = "That folder does not exist." } }, Modifier.fillMaxWidth()) { Text("Open this vault") }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton({ browse = true }, Modifier.fillMaxWidth()) { Text("Browse…") }
+        Button(
+            { File(path.trim()).let { if (it.isDirectory) Hub.openVault(it) else Hub.error = "That folder does not exist." } },
+            Modifier.fillMaxWidth().height(48.dp), shape = MaterialTheme.shapes.medium,
+        ) { Text("Open this vault") }
         Hub.error?.let { Spacer(Modifier.height(12.dp)); Text(it, color = MaterialTheme.colorScheme.error) }
     }
     if (browse) StorageFolderPicker(File(path), { browse = false }) { browse = false; Hub.error = null; Hub.openVault(it) }
@@ -263,7 +272,7 @@ private sealed interface Show {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun App() {
+internal fun App() {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
@@ -322,15 +331,20 @@ private fun App() {
         drawerState = drawer,
         drawerContent = {
             ModalDrawerSheet {
-                Sidebar({ scope.launch { drawer.close() } }, ask, onJump) { show = Show.Settings }
+                Sidebar({ scope.launch { drawer.close() } }, ask, onJump)
             }
         },
     ) {
         Scaffold(
             snackbarHost = { SnackbarHost(snack) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             topBar = {
                 TopAppBar(
-                    navigationIcon = { IconButton({ scope.launch { drawer.open() } }) { Sym(R.drawable.sym_menu, "Files, search and bookmarks") } },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+                    navigationIcon = { IconButton({ scope.launch { drawer.open() } }) { Sym(R.drawable.sym_folder_open, "Files, search and bookmarks") } },
                     title = {
                         val title = when (place) {
                             is Place.Note -> noteName(place.path)
@@ -355,6 +369,9 @@ private fun App() {
                             val folder = when (place) { Place.Graph -> GraphOptions(Hub.vjson("graph")).folder; else -> CardPrefs(Hub.vjson("cards")).folder }
                             IconButton({ show = Show.Panel(null, folder) }) { Sym(R.drawable.sym_side_navigation, "Notes in view") }
                         }
+                        MoreMenu(
+                            { show = Show.Panel(null, "") }, { show = Show.Missing }, { ask(Ask.ManageVaults) }, { show = Show.Settings },
+                        )
                     },
                 )
             },
@@ -470,7 +487,7 @@ private fun Gone(path: String) {
     Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("${noteName(path)} no longer exists.", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(16.dp))
-        OutlinedButton({ Hub.closeTab(Hub.current) }) { Text("Close tab") }
+        FilledTonalButton({ Hub.closeTab(Hub.current) }, Modifier.height(48.dp), shape = MaterialTheme.shapes.medium) { Text("Close tab") }
     }
 }
 
@@ -482,16 +499,50 @@ private fun EmptyTab(switcher: () -> Unit) {
     val recent = v.notes.sortedByDescending { it.modified }.take(12)
     LazyColumn(Modifier.fillMaxSize().navigationBarsPadding()) {
         item {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(switcher, Modifier.fillMaxWidth()) { Sym(R.drawable.sym_search); Spacer(Modifier.size(8.dp)); Text("Find or create a note") }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ Hub.newNote() }, Modifier.weight(1f)) { Text("New note") }
-                    OutlinedButton({ Hub.openView(Place.Graph) }, Modifier.weight(1f)) { Text("Graph") }
-                    OutlinedButton({ Hub.openView(Place.Cards) }, Modifier.weight(1f)) { Text("Cards") }
+            // The search bar opens the quick switcher, as Escale's opens its search.
+            Surface(switcher, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp).height(48.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Sym(R.drawable.sym_search, null, Modifier.padding(horizontal = 12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Find or create a note", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        item { SectionLabel("Recently changed") }
-        items(recent) { e -> ItemRow(R.drawable.sym_description, e.name, local.carnet.core.parentOf(e.path).ifEmpty { null }) { Hub.openNote(e.path) } }
+        item {
+            Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((label, icon, go) in listOf<Triple<String, Int, () -> Unit>>(
+                    Triple("New note", R.drawable.sym_note_add) { Hub.newNote(); Unit },
+                    Triple("Graph", R.drawable.sym_hub) { Hub.openView(Place.Graph) },
+                    Triple("Cards", R.drawable.sym_dashboard) { Hub.openView(Place.Cards) },
+                )) {
+                    FilledTonalButton(go, Modifier.weight(1f).height(48.dp), shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        Sym(icon, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(label, maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (recent.isNotEmpty()) {
+            item { SectionLabel("Recently changed", Modifier.padding(start = 8.dp)) }
+            item {
+                Group(Modifier.padding(bottom = 12.dp)) {
+                    for (e in recent) ItemRow(R.drawable.sym_description, e.name, local.carnet.core.parentOf(e.path).ifEmpty { null }, Modifier.groupRow()) { Hub.openNote(e.path) }
+                }
+            }
+        }
+    }
+}
+
+/** Settings and the rare vault actions, in the top bar's ⋮ menu as in every app of the family. */
+@Composable
+private fun MoreMenu(tags: () -> Unit, missing: () -> Unit, vaults: () -> Unit, settings: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }) { Sym(R.drawable.sym_more_vert, "More") }
+        DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium) {
+            DropdownMenuItem({ Text("Tags and properties") }, { open = false; tags() }, leadingIcon = { Sym(R.drawable.sym_sell) })
+            DropdownMenuItem({ Text("Missing links") }, { open = false; missing() }, leadingIcon = { Sym(R.drawable.sym_link_off) })
+            DropdownMenuItem({ Text("Manage vaults") }, { open = false; vaults() }, leadingIcon = { Sym(R.drawable.sym_tune) })
+            HorizontalDivider()
+            DropdownMenuItem({ Text("Settings") }, { open = false; settings() }, leadingIcon = { Sym(R.drawable.sym_settings) })
+        }
     }
 }
