@@ -5,7 +5,7 @@ notes app laid out like Obsidian and working on the same vaults: a plain folder 
 files. Both apps open the same vault, which [Navette](https://github.com/CommanderSouza/navette-android)
 keeps in sync with the computer. Carnet does no syncing of its own.
 
-<img src="docs/screenshot.png" alt="Carnet for Android" width="320">
+<img src="docs/screenshot.png" alt="Carnet for Android" width="720">
 
 ## Obsidian compatibility
 
@@ -49,8 +49,8 @@ The desktop's features, laid out for a phone:
   row. The edit view shows the plain text, and the status line counts rows and columns. Tables
   are dots in the graph view, linked to the notes that mention them (`[[games.tsv]]`).
 - **Tabs** with back and forward history; a note opens in one tab only.
-- **Drawer**: Files (long press for new note or folder here, rename, move, delete, bookmark),
-  Search across all notes, Bookmarks, and the vault switcher.
+- **Side panel** (the folder icon at the top left): Files (long press for new note or folder
+  here, rename, move, delete, bookmark), Search across all notes, Bookmarks, and the vault switcher.
 - **Right panel**: backlinks and unlinked mentions, outgoing links, tags, properties and the
   outline (tap a heading to jump to it); the whole vault's tags and properties from the views.
 - **Graph view**: notes and their links with the desktop's forces. Pinch to zoom, drag to pan,
@@ -58,8 +58,10 @@ The desktop's features, laid out for a phone:
   group by folder, folder clouds, shade by links, show tags, spacing, group spacing.
 - **Cards View**: every note as a card, bookmarks on top. Long press and drag a card onto another
   to reorder; long press for its colour, size (width in columns, free height) and more.
-- **Quick switcher**, **command palette**, **missing links** (like `carnet check-links`) and
-  **Settings** (fonts and sizes for editing and reading, readable line length).
+- **Quick switcher**, **command palette**, and in the ⋮ menu **missing links** (like
+  `carnet check-links`), the vaults and **Settings** (fonts and sizes for editing and reading,
+  readable line length).
+- Looks like Escale: its colours, its roundness for every corner, its search field and grouped rows.
 - **Quick Notes**: share text to Carnet, or use the "Quick note" shortcut on its icon, to add
   `- [YYYY-MM-DD HH:MM] TEXT` to `Quick Notes.md`, like the desktop's `carnet capture`. Shared
   pictures go there too, one line each, saved in the vault's attachment folder.
