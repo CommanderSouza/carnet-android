@@ -1,6 +1,6 @@
 # Carnet for Android: plan
 
-The phone side of [Carnet](https://git.disroot.org/souzaricardo/carnet). Both apps work on the
+The phone side of [Carnet](https://github.com/CommanderSouza/carnet). Both apps work on the
 same Obsidian-compatible vault, a plain folder of Markdown files, and Navette (desktop and
 Android) keeps that folder in sync through Disroot's WebDAV. Carnet itself does no syncing.
 The goal is to drop Obsidian from the phone.

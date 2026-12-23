@@ -1,8 +1,8 @@
 # Carnet for Android
 
-Carnet for Android is the phone side of [Carnet](https://git.disroot.org/souzaricardo/carnet), a
+Carnet for Android is the phone side of [Carnet](https://github.com/CommanderSouza/carnet), a
 notes app laid out like Obsidian and working on the same vaults: a plain folder of Markdown
-files. Both apps open the same vault, which [Navette](https://git.disroot.org/souzaricardo/navette-android)
+files. Both apps open the same vault, which [Navette](https://github.com/CommanderSouza/navette-android)
 keeps in sync with the computer. Carnet does no syncing of its own.
 
 <img src="docs/screenshot.png" alt="Carnet for Android" width="320">
@@ -73,7 +73,7 @@ The desktop's features, laid out for a phone:
 1. Sync the vault to the phone with Navette (by default Carnet opens `Cloud/Notes`).
 2. Open Carnet and allow **All files access**, so it can read and write the notes.
 
-With [Escale](https://git.disroot.org/souzaricardo/escale) as the launcher, notes also show up in its search and
+With [Escale](https://github.com/CommanderSouza/escale) as the launcher, notes also show up in its search and
 recent-notes widget. Only Escale can ask for them: Carnet checks its signing certificate.
 
 ## Build
