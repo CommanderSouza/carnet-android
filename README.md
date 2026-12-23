@@ -69,7 +69,7 @@ The desktop's features, laid out for a phone:
 ## Setting it up
 
 0. Install it with [Obtainium](https://obtainium.imranr.dev) from
-   `https://codeberg.org/souzaricardo/carnet-android`, or download the APK from the releases.
+   `https://github.com/CommanderSouza/carnet-android`, or download the APK from the releases.
 1. Sync the vault to the phone with Navette (by default Carnet opens `Cloud/Notes`).
 2. Open Carnet and allow **All files access**, so it can read and write the notes.
 
