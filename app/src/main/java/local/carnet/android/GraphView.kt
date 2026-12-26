@@ -217,7 +217,7 @@ fun GraphView(onTag: (String) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             AssistChip({ pickFolder = true }, { Text(o.folder.ifEmpty { v.name }) }, leadingIcon = { Sym(R.drawable.sym_folder, null, Modifier.size(18.dp)) })
             Spacer(Modifier.weight(1f))
-            FilledTonalIconButton({ display = true }) { Sym(R.drawable.sym_tune, "Display") }
+            FilledTonalIconButton({ display = true }, shape = MaterialTheme.shapes.small) { Sym(R.drawable.sym_tune, "Display") }
         }
         if (o.grouped && graph.groups.size > 1) {
             Surface(Modifier.align(Alignment.BottomStart).padding(12.dp), shape = rounded(12.dp), color = colors.surfaceContainer.copy(alpha = 0.9f)) {
