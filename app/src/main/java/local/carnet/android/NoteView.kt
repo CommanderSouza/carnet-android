@@ -52,10 +52,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import local.carnet.core.Find
 import local.carnet.core.Md
 
 /** Colours the Markdown as it is typed; nothing changes length, so the caret stays put. */
-internal class Highlight(val colors: MdColors) : VisualTransformation {
+internal class Highlight(val colors: MdColors, val found: List<IntRange> = emptyList(), val current: IntRange? = null) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val b = AnnotatedString.Builder(text.text)
         for (s in Md.highlight(text.text)) {
@@ -73,11 +74,12 @@ internal class Highlight(val colors: MdColors) : VisualTransformation {
             }
             b.addStyle(style, s.start, s.end)
         }
+        for (m in found) if (m.last < text.length) b.addStyle(SpanStyle(background = if (m == current) colors.current else colors.found), m.first, m.last + 1)
         return TransformedText(b.toAnnotatedString(), OffsetMapping.Identity)
     }
 
-    override fun equals(other: Any?) = other is Highlight && other.colors == colors
-    override fun hashCode() = colors.hashCode()
+    override fun equals(other: Any?) = other is Highlight && other.colors == colors && other.found == found && other.current == current
+    override fun hashCode() = 31 * colors.hashCode() + found.hashCode()
 }
 
 /** Undo and redo per note, grouping typing into steps. */
@@ -114,6 +116,20 @@ fun EditorView(doc: Doc, jump: Int?, onJumped: () -> Unit, focus: FocusRequester
             onJumped()
         }
     }
+    val finding = Finder.isOpen(doc.path)
+    val matches = remember(doc.value.text, finding, Finder.query) { if (finding) Find.inText(doc.value.text, Finder.query) else emptyList() }
+    val current = matches.getOrNull(Finder.index)
+    FinderMatches(doc.path, matches) { matches.indexOfFirst { it.first >= doc.value.selection.min } }
+    LaunchedEffect(Finder.jumps, layout != null) {
+        val l = layout ?: return@LaunchedEffect
+        val m = current ?: return@LaunchedEffect
+        // Selected too, so the cursor is there once Find closes.
+        doc.value = doc.value.copy(selection = TextRange(m.first, m.last + 1))
+        val line = l.getLineForOffset(m.first.coerceAtMost(l.layoutInput.text.length))
+        if (l.getLineTop(line) < scroll.value || l.getLineBottom(line) > scroll.value + scroll.viewportSize) {
+            scroll.animateScrollTo((l.getLineTop(line) - scroll.viewportSize / 3).toInt().coerceAtLeast(0))
+        }
+    }
     val style = TextStyle(fontFamily = fontOf(Hub.editFont), fontSize = Hub.editSize.sp, lineHeight = (Hub.editSize * 1.5f).sp, color = colors.text)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.fillMaxSize().then(if (Hub.readable) Modifier.widthIn(max = 720.dp) else Modifier).verticalScroll(scroll).padding(horizontal = 20.dp)) {
@@ -123,7 +139,7 @@ fun EditorView(doc: Doc, jump: Int?, onJumped: () -> Unit, focus: FocusRequester
                 Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { onFocus(it.isFocused) }.padding(top = 8.dp, bottom = 8.dp),
                 textStyle = style,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                visualTransformation = remember(colors) { Highlight(colors) },
+                visualTransformation = remember(colors, matches, current) { Highlight(colors, matches, current) },
                 onTextLayout = { layout = it },
                 decorationBox = { inner ->
                     if (doc.value.text.isEmpty()) Text("Start writing…", style = style.copy(color = colors.muted))

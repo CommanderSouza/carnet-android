@@ -48,6 +48,8 @@ The desktop's features, laid out for a phone:
   whose header row stays at the top; a wide table scrolls sideways, and a long press copies a
   row. The edit view shows the plain text, and the status line counts rows and columns. Tables
   are dots in the graph view, linked to the notes that mention them (`[[games.tsv]]`).
+- **Find in note** (⋮ menu or the command palette): marks every match in the editor, the reading view and
+  tables, with a count and arrows to go through them.
 - **Tabs** with back and forward history; a note opens in one tab only.
 - **Side panel** (the folder icon at the top left): Files (long press for new note or folder
   here, rename, move, delete, bookmark), Search across all notes, Bookmarks, and the vault switcher.

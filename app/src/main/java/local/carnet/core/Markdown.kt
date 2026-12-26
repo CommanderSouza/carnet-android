@@ -498,6 +498,23 @@ object Md {
     }
 
     /** Plain text of runs, for copying and excerpts. */
+    /** Text pieces and pictures in order: a picture breaks the text around it. */
+    fun pieces(runs: List<Run>): List<List<Run>> {
+        if (runs.none { it.kind == Kind.Image }) return listOf(runs)
+        val out = ArrayList<List<Run>>()
+        var text = ArrayList<Run>()
+        fun flush() {
+            if (text.any { it.kind != Kind.Text || it.text.isNotBlank() }) out.add(text)
+            text = ArrayList()
+        }
+        for (r in runs) if (r.kind == Kind.Image) { flush(); out.add(listOf(r)) } else text.add(r)
+        flush()
+        return out
+    }
+
+    /** Whether one of the [pieces] is a picture. */
+    fun isPicture(piece: List<Run>) = piece.singleOrNull()?.kind == Kind.Image
+
     fun plain(runs: List<Run>): String = runs.joinToString("") { it.text }
 
     /** [text] with its lines [first, first + count) replaced by [replacement] (0-based lines). */

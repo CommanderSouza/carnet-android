@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,17 +90,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import local.carnet.core.Attach
+import local.carnet.core.Find
 import local.carnet.core.Md
 import local.carnet.core.noteName
 import local.escale.theme.rounded
 
 /** Colours for rendered Markdown, from the theme. */
-data class MdColors(val text: Color, val muted: Color, val link: Color, val tag: Color, val code: Color, val codeBg: Color, val highlight: Color)
+data class MdColors(val text: Color, val muted: Color, val link: Color, val tag: Color, val code: Color, val codeBg: Color, val highlight: Color, val found: Color, val current: Color)
 
 @Composable
 fun mdColors(): MdColors {
     val c = MaterialTheme.colorScheme
-    return MdColors(c.onSurface, c.onSurfaceVariant, c.primary, c.tertiary, c.secondary, c.surfaceContainerHighest, c.tertiaryContainer)
+    return MdColors(c.onSurface, c.onSurfaceVariant, c.primary, c.tertiary, c.secondary, c.surfaceContainerHighest, c.tertiaryContainer, c.tertiary.copy(alpha = 0.3f), c.primary.copy(alpha = 0.5f))
 }
 
 fun styleOf(style: Int, colors: MdColors): SpanStyle {
@@ -198,6 +200,19 @@ fun ReadingView(path: String, text: String, jump: Int?, onJumped: () -> Unit, on
         if (e != null && !placed) out.add(-1)
         out
     }
+    val finding = Finder.isOpen(path)
+    val matches = remember(blocks, finding, Finder.query) { if (finding) Find.inBlocks(blocks, Finder.query) else emptyList() }
+    val current = matches.getOrNull(Finder.index)
+    FinderMatches(path, matches) {
+        val top = state.layoutInfo.visibleItemsInfo.firstOrNull { it.offset + it.size > 0 }?.index ?: 0
+        val block = shown.drop(top).firstOrNull { it >= 0 } ?: 0
+        matches.indexOfFirst { it.block >= block }
+    }
+    // Bring the current match's block on the page; its text then scrolls to the match itself.
+    LaunchedEffect(Finder.jumps) {
+        val at = shown.indexOf(current?.block ?: return@LaunchedEffect)
+        if (at >= 0 && state.layoutInfo.visibleItemsInfo.none { it.index == at }) state.scrollToItem(at, -state.layoutInfo.viewportSize.height / 3)
+    }
     val base = TextStyle(fontFamily = fontOf(Hub.readFont), fontSize = Hub.readSize.sp, lineHeight = (Hub.readSize * 1.5f).sp, color = colors.text)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -211,8 +226,11 @@ fun ReadingView(path: String, text: String, jump: Int?, onJumped: () -> Unit, on
                     val source = remember(e.id) { lines.subList(e.first.coerceIn(0, lines.size), (e.first + e.count).coerceIn(e.first.coerceIn(0, lines.size), lines.size)).joinToString("\n") }
                     BlockEditor(path, e, source, base, colors, onChange = { edit = it }, onDone = { edit = null })
                 } else if (i >= 0) {
-                    BlockView(path, text, blocks[i], base, colors, onLink, depth = 0,
-                        onEdit = { editBlock(i) }, onPicture = { pictureAfter = ranges[i].second; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                    val found = remember(matches, i, current) { matches.filter { it.block == i }.ifEmpty { null }?.let { Found(it, current) } }
+                    CompositionLocalProvider(LocalFound provides found) {
+                        BlockView(path, text, blocks[i], base, colors, onLink, depth = 0,
+                            onEdit = { editBlock(i) }, onPicture = { pictureAfter = ranges[i].second; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                    }
                 }
             }
             if (blocks.isEmpty() && e == null) item { Text("This note is empty.", style = base.copy(color = colors.muted)) }
@@ -310,16 +328,18 @@ fun BlockView(
         when (b.kind) {
             Md.BlockKind.Properties -> Surface(mod, shape = rounded(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for ((k, v) in b.properties) Row {
-                        Text(k, style = base.copy(color = colors.muted, fontSize = (Hub.readSize * 0.85f).sp), modifier = Modifier.width(110.dp))
-                        Text(annotate(Md.parseInline(v), colors, onLink), style = base.copy(fontSize = (Hub.readSize * 0.85f).sp))
+                    b.properties.forEachIndexed { n, (k, v) ->
+                        Row {
+                            FoundText(2 * n, AnnotatedString(k), Modifier.width(110.dp), base.copy(color = colors.muted, fontSize = (Hub.readSize * 0.85f).sp))
+                            FoundText(2 * n + 1, annotate(Md.parseInline(v), colors, onLink), style = base.copy(fontSize = (Hub.readSize * 0.85f).sp))
+                        }
                     }
                 }
             }
             Md.BlockKind.Heading -> {
                 val scale = when (b.level) { 1 -> 1.6f; 2 -> 1.4f; 3 -> 1.25f; 4 -> 1.1f; else -> 1f }
-                Text(
-                    annotate(b.runs, colors, onLink),
+                FoundText(
+                    0, annotate(b.runs, colors, onLink),
                     mod.padding(top = if (b.level <= 2) 10.dp else 4.dp),
                     style = base.copy(fontSize = (Hub.readSize * scale).sp, lineHeight = (Hub.readSize * scale * 1.3f).sp, fontWeight = FontWeight.Bold),
                 )
@@ -361,7 +381,7 @@ fun BlockView(
             Md.BlockKind.Quote -> Row(mod.height(IntrinsicSize.Min)) {
                 Box(Modifier.width(3.dp).fillMaxHeight().background(colors.muted.copy(alpha = 0.5f)))
                 Spacer(Modifier.width(12.dp))
-                Text(annotate(b.runs, colors, onLink), style = base.copy(color = colors.muted))
+                FoundText(0, annotate(b.runs, colors, onLink), style = base.copy(color = colors.muted))
             }
             Md.BlockKind.Callout -> {
                 val c = MaterialTheme.colorScheme
@@ -373,16 +393,16 @@ fun BlockView(
                 }
                 Surface(mod, shape = rounded(12.dp), color = bg, contentColor = fg) {
                     Column(Modifier.padding(12.dp)) {
-                        Text(b.title, style = base.copy(color = fg, fontWeight = FontWeight.Bold))
-                        if (b.runs.isNotEmpty()) Text(annotate(b.runs, colors.copy(text = fg), onLink), style = base.copy(color = fg))
+                        FoundText(0, AnnotatedString(b.title), style = base.copy(color = fg, fontWeight = FontWeight.Bold))
+                        if (b.runs.isNotEmpty()) FoundText(1, annotate(b.runs, colors.copy(text = fg), onLink), style = base.copy(color = fg))
                     }
                 }
             }
             Md.BlockKind.Code, Md.BlockKind.Math -> Surface(mod, shape = rounded(12.dp), color = colors.codeBg) {
                 Column(Modifier.padding(12.dp)) {
-                    if (b.title.isNotEmpty()) Text(b.title, style = MaterialTheme.typography.labelSmall, color = colors.muted)
-                    Text(
-                        b.code,
+                    if (b.title.isNotEmpty()) FoundText(0, AnnotatedString(b.title), style = MaterialTheme.typography.labelSmall.copy(color = colors.muted))
+                    FoundText(
+                        1, AnnotatedString(b.code),
                         Modifier.horizontalScroll(rememberScrollState()),
                         style = base.copy(
                             fontFamily = if (b.kind == Md.BlockKind.Math) FontFamily.Serif else FontFamily.Monospace,
@@ -419,29 +439,16 @@ private fun Modifier.pointerInputTaps(onTap: (() -> Unit)?, onLong: () -> Unit) 
 /** Inline content: text with its links, and pictures on lines of their own between it. */
 @Composable
 private fun RunsView(path: String, runs: List<Md.Run>, style: TextStyle, colors: MdColors, onLink: (Md.Run) -> Unit, modifier: Modifier = Modifier) {
-    if (runs.none { it.kind == Md.Kind.Image }) {
-        Text(annotate(runs, colors, onLink), modifier, style = style)
+    val pieces = remember(runs) { Md.pieces(runs) }
+    if (pieces.size == 1 && !Md.isPicture(pieces[0])) {
+        FoundText(0, annotate(runs, colors, onLink), modifier, style)
         return
     }
-    // Text pieces and pictures in order: a picture breaks the text around it.
-    val pieces = remember(runs) {
-        val out = ArrayList<List<Md.Run>>()
-        var text = ArrayList<Md.Run>()
-        for (r in runs) {
-            if (r.kind == Md.Kind.Image) {
-                if (text.any { it.kind != Md.Kind.Text || it.text.isNotBlank() }) out.add(text)
-                text = ArrayList()
-                out.add(listOf(r))
-            } else text.add(r)
-        }
-        if (text.any { it.kind != Md.Kind.Text || it.text.isNotBlank() }) out.add(text)
-        out
-    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        var texts = 0
         for (piece in pieces) {
-            val only = piece.singleOrNull()
-            if (only?.kind == Md.Kind.Image) PictureView(path, only, style, colors, onLink)
-            else Text(annotate(piece, colors, onLink), style = style)
+            if (Md.isPicture(piece)) PictureView(path, piece[0], style, colors, onLink)
+            else FoundText(texts++, annotate(piece, colors, onLink), style = style)
         }
     }
 }
@@ -485,8 +492,8 @@ private fun TableView(b: Md.Block, base: TextStyle, colors: MdColors, onLink: (M
             b.rows.forEachIndexed { r, row ->
                 Row(Modifier.then(if (r == 0) Modifier.background(MaterialTheme.colorScheme.surfaceContainer) else Modifier)) {
                     for (c in 0 until columns) {
-                        Text(
-                            annotate(row.getOrElse(c) { emptyList() }, colors, onLink),
+                        FoundText(
+                            r * columns + c, annotate(row.getOrElse(c) { emptyList() }, colors, onLink),
                             Modifier.width(140.dp).padding(horizontal = 10.dp, vertical = 6.dp),
                             style = if (r == 0) small.copy(fontWeight = FontWeight.Bold) else small,
                         )
@@ -525,7 +532,10 @@ private fun EmbedView(run: Md.Run, base: TextStyle, colors: MdColors, onLink: (M
     Surface(Modifier.fillMaxWidth(), shape = rounded(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(12.dp)) {
             Text(annotate(listOf(Md.Run(Md.Kind.WikiLink, noteName(path), path)), colors, onLink), style = base.copy(fontWeight = FontWeight.Bold))
-            for (b in Md.parse(inner)) BlockView(path, inner, b, base, colors, onLink, depth + 1)
+            // Find looks in the open note, not in those it embeds.
+            CompositionLocalProvider(LocalFound provides null) {
+                for (b in Md.parse(inner)) BlockView(path, inner, b, base, colors, onLink, depth + 1)
+            }
         }
     }
 }

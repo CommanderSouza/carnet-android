@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -293,6 +294,8 @@ internal fun App() {
     }
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(!drawer.isOpen && tab?.canBack == true) { Hub.back() }
+    val finding = notePath != null && Finder.isOpen(notePath)
+    BackHandler(!drawer.isOpen && finding) { Finder.close() }
 
     val onTag: (String) -> Unit = { q -> Side.search(q); scope.launch { drawer.open() } }
     val onJump: (String, Int) -> Unit = { p, line -> jump = p to line }
@@ -308,6 +311,7 @@ internal fun App() {
         add(Command("Bookmarks", R.drawable.sym_bookmark) { Side.tab = SideTab.Bookmarks; scope.launch { drawer.open() } })
         if (notePath != null) {
             add(Command(if (Hub.reading) "Edit note" else "Reading view", R.drawable.sym_menu_book) { Hub.reading = !Hub.reading; Hub.saveSettings() })
+            add(Command("Find in note", R.drawable.sym_search) { Finder.open(notePath) })
             val marked = notePath in Hub.bookmarks
             add(Command(if (marked) "Remove bookmark" else "Bookmark note", R.drawable.sym_bookmark) { Hub.setBookmarked(notePath, !marked) })
             add(Command("Rename note", R.drawable.sym_drive_file_rename_outline) { ask(Ask.Rename(notePath)) })
@@ -370,7 +374,7 @@ internal fun App() {
                             IconButton({ show = Show.Panel(null, folder) }) { Sym(R.drawable.sym_side_navigation, "Notes in view") }
                         }
                         MoreMenu(
-                            { show = Show.Panel(null, "") }, { show = Show.Missing }, { ask(Ask.ManageVaults) }, { show = Show.Settings },
+                            notePath?.let { { Finder.open(it) } }, { show = Show.Panel(null, "") }, { show = Show.Missing }, { ask(Ask.ManageVaults) }, { show = Show.Settings },
                         )
                     },
                 )
@@ -384,15 +388,17 @@ internal fun App() {
                 }
             },
         ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize()) {
-                when (place) {
+            // While finding, the page ends above the keyboard, so no match hides behind it.
+            Column(Modifier.padding(padding).fillMaxSize().then(if (finding) Modifier.consumeWindowInsets(padding).imePadding() else Modifier)) {
+                if (finding) FindBar()
+                Box(Modifier.weight(1f).fillMaxWidth()) { when (place) {
                     is Place.Note -> {
                         val doc = Hub.doc(place.path)
                         if (doc == null) Gone(place.path) else {
                             val j = jump?.takeIf { it.first == place.path }?.second
                             val footer = @Composable { StatusLine(doc) { show = Show.Panel(place.path, null) } }
                             val table = Table.formatFor(place.path)
-                            if (Hub.reading && table != null) TableFileView(doc.value.text, table, footer)
+                            if (Hub.reading && table != null) TableFileView(place.path, doc.value.text, table, footer)
                             else if (Hub.reading) ReadingView(place.path, doc.value.text, j, { jump = null }, onTag, footer)
                             else EditorView(doc, j, { jump = null }, focus, { editing = it }, footer)
                         }
@@ -400,7 +406,7 @@ internal fun App() {
                     Place.Graph -> GraphView(onTag)
                     Place.Cards -> CardsView(onTag) { show = Show.Panel(it, null) }
                     null -> EmptyTab({ show = Show.Switcher })
-                }
+                } }
             }
         }
     }
@@ -533,11 +539,12 @@ private fun EmptyTab(switcher: () -> Unit) {
 
 /** Settings and the rare vault actions, in the top bar's ⋮ menu as in every app of the family. */
 @Composable
-private fun MoreMenu(tags: () -> Unit, missing: () -> Unit, vaults: () -> Unit, settings: () -> Unit) {
+private fun MoreMenu(find: (() -> Unit)?, tags: () -> Unit, missing: () -> Unit, vaults: () -> Unit, settings: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({ open = true }) { Sym(R.drawable.sym_more_vert, "More") }
         DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium) {
+            if (find != null) DropdownMenuItem({ Text("Find in note") }, { open = false; find() }, leadingIcon = { Sym(R.drawable.sym_search) })
             DropdownMenuItem({ Text("Tags and properties") }, { open = false; tags() }, leadingIcon = { Sym(R.drawable.sym_sell) })
             DropdownMenuItem({ Text("Missing links") }, { open = false; missing() }, leadingIcon = { Sym(R.drawable.sym_link_off) })
             DropdownMenuItem({ Text("Manage vaults") }, { open = false; vaults() }, leadingIcon = { Sym(R.drawable.sym_tune) })

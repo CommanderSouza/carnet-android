@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
@@ -33,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -41,7 +44,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Escale's search bar: one filled field of 48 dp with `medium` corners. A scope (the folder) goes
- * [inside] it as a chip, never as a separate control beside it.
+ * [inside] it as a chip, never as a separate control beside it. With [onClose], the cross at its end
+ * closes the field instead of clearing it.
  */
 @Composable
 fun SearchField(
@@ -51,6 +55,8 @@ fun SearchField(
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int = R.drawable.sym_search,
     focus: FocusRequester? = null,
+    onSubmit: (() -> Unit)? = null,
+    onClose: (() -> Unit)? = null,
     inside: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Surface(modifier.fillMaxWidth().height(48.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -61,12 +67,16 @@ fun SearchField(
                 if (value.isEmpty()) Text(placeholder, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BasicTextField(
                     value, onChange, Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier),
-                    singleLine = true, textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+                    singleLine = true,
+                    keyboardOptions = if (onSubmit != null) KeyboardOptions(imeAction = ImeAction.Search) else KeyboardOptions.Default,
+                    keyboardActions = KeyboardActions(onSearch = { onSubmit?.invoke() }),
+                    textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 )
             }
-            if (value.isNotEmpty()) IconButton({ onChange("") }) { Sym(R.drawable.sym_close, "Clear") }
+            if (value.isNotEmpty() && onClose == null) IconButton({ onChange("") }) { Sym(R.drawable.sym_close, "Clear") }
             if (inside != null) Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) { inside() } else Spacer(Modifier.width(4.dp))
+            if (onClose != null) IconButton(onClose) { Sym(R.drawable.sym_close, "Close") }
         }
     }
 }
