@@ -3,7 +3,8 @@
 Carnet for Android is the phone side of [Carnet](https://github.com/CommanderSouza/carnet), a
 notes app laid out like Obsidian and working on the same vaults: a plain folder of Markdown
 files. Both apps open the same vault, which [Navette](https://github.com/CommanderSouza/navette-android)
-keeps in sync with the computer. Carnet does no syncing of its own.
+keeps in sync with the computer. Carnet does no syncing of its own. Under its icon
+it is called Notes (Notas in Portuguese).
 
 <img src="docs/screenshot.png" alt="Carnet for Android" width="720">
 
