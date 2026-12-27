@@ -56,11 +56,15 @@ object Finder {
     /** The matches changed with the text: stay where the view is. */
     fun recount(count: Int) {
         this.count = count
-        index = index.coerceAtMost(count - 1)
+        index = if (count == 0) -1 else index.coerceIn(0, count - 1)
     }
 }
 
-/** Tells [Finder] a view's matches: a new query, or a view just opened, starts at the one [nearest] gives. */
+/**
+ * Tells [Finder] a view's matches: a new query, or a view just opened, starts at the one [nearest] gives.
+ * A change of the text never moves the view: the editor selects the match it goes to, and the next
+ * letter typed would replace it.
+ */
 @Composable
 fun FinderMatches(path: String, matches: List<Any>, nearest: () -> Int) {
     var asked by remember(path) { mutableStateOf("") }
@@ -68,7 +72,7 @@ fun FinderMatches(path: String, matches: List<Any>, nearest: () -> Int) {
     LaunchedEffect(matches, open, Finder.query) {
         when {
             !open -> asked = ""
-            Finder.query != asked || Finder.index < 0 -> { asked = Finder.query; Finder.found(matches.size, nearest()) }
+            Finder.query != asked -> { asked = Finder.query; Finder.found(matches.size, nearest()) }
             else -> Finder.recount(matches.size)
         }
     }

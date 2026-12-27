@@ -18,9 +18,12 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import local.escale.theme.EscaleTheme
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -132,6 +135,28 @@ class ScreensTest(private val dark: Boolean, private val corner: Int) {
             onNodeWithContentDescription("Next match").performClick()
             onNodeWithText("Lady fern 57").assertIsDisplayed()
             onRoot().captureRoboImage("src/test/screenshots/find_table_$name.png")
+        }
+        Finder.close()
+    }
+
+    /** A match that appears while typing in the note is counted, and never selected: the next letter would replace it. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun typingAMatchKeepsTheCursor() {
+        useTestActivity()
+        Hub.openNote("Garden/Compost.md")
+        Hub.reading = false
+        Finder.open("Garden/Compost.md")
+        runComposeUiTest {
+            setContent { EscaleTheme { App() } }
+            onNode(hasSetTextAction() and isFocused()).performTextInput("moss")
+            waitForIdle()
+            assertEquals(0, Finder.count)
+            val doc = Hub.doc("Garden/Compost.md")!!
+            val text = doc.value.text + " moss"
+            runOnIdle { doc.value = TextFieldValue(text, TextRange(text.length)) }
+            onNodeWithText("1/1").assertExists()
+            assertEquals(TextRange(text.length), doc.value.selection)
         }
         Finder.close()
     }
